@@ -3,6 +3,8 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
   Implantation,
+  ImplantationAiApplyRequest,
+  ImplantationAiPrompt,
   ImplantationAiReport,
   ImplantationAiRequest,
   ImplantationCreate,
@@ -57,6 +59,28 @@ export class ImplantationsService {
   ): Observable<ImplantationAiReport> {
     return this.http.post<ImplantationAiReport>(
       `${this.base}/projets/${projetId}/implantations/generate-ai`,
+      payload,
+    );
+  }
+
+  /** Récupère le prompt à copier dans le presse-papier (mode manuel). */
+  aiPrompt(
+    projetId: number,
+    payload: ImplantationAiRequest,
+  ): Observable<ImplantationAiPrompt> {
+    return this.http.post<ImplantationAiPrompt>(
+      `${this.base}/projets/${projetId}/implantations/ai-prompt`,
+      payload,
+    );
+  }
+
+  /** Applique une réponse YAML collée manuellement. */
+  applyAi(
+    projetId: number,
+    payload: ImplantationAiApplyRequest,
+  ): Observable<ImplantationAiReport> {
+    return this.http.post<ImplantationAiReport>(
+      `${this.base}/projets/${projetId}/implantations/ai-apply`,
       payload,
     );
   }

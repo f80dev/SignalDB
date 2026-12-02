@@ -823,6 +823,46 @@ app-implantation-page {
     color: var(--mat-sys-on-surface-variant);
   }
 
+  .ai-report-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+  }
+
+  .right .ai-manual {
+    margin: 0 14px 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: 10px;
+    background: var(--mat-sys-surface);
+    font-size: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .ai-prompt-text {
+    max-height: 180px;
+    overflow: auto;
+    padding: 8px;
+    border-radius: 8px;
+    background: var(--mat-sys-surface-container-highest);
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-size: 11px;
+    margin: 0;
+  }
+
+  .ai-plan-link {
+    color: var(--mat-sys-primary);
+    font-size: 12px;
+  }
+
+  .ai-yaml-field {
+    width: 100%;
+  }
+
   .implantation-list {
     display: flex;
     flex-direction: column;

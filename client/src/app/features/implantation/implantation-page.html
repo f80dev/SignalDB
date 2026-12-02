@@ -179,14 +179,7 @@
                 mat-flat-button
                 color="primary"
                 [disabled]="aiGenerating() || (aiAllowedCount() === 0 && !isManualAi())"
-                [matTooltip]="
-                  isManualAi()
-                    ? 'Copier le prompt dans le presse-papier pour l''utiliser dans DeepSeek ou Claude'
-                    : aiAllowedCount() === 0
-                      ? 'Cochez au moins un élément du catalogue pour lancer le positionnement IA'
-                      : 'Positionner sur le plan les éléments cochés du catalogue via ' +
-                        aiProviderLabel()
-                "
+                [matTooltip]="aiButtonTooltip()"
                 (click)="generateAi()"
               >
                 <mat-icon>auto_awesome</mat-icon>
@@ -305,7 +298,7 @@
                 plan, puis collez la réponse YAML ci-dessous.
               </p>
               <pre class="ai-prompt-text">{{ prompt.prompt }}</pre>
-              <button mat-stroked-button type="button" (click)="copyAiPrompt()">
+              <button mat-stroked-button type="button" (click)="copyPromptText()">
                 <mat-icon>content_copy</mat-icon>
                 Copier le prompt
               </button>
