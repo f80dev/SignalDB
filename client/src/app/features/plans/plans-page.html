@@ -1,0 +1,93 @@
+    <app-page-header
+      title="Plans"
+      [subtitle]="'Projet ' + (project()?.reference_affaire || '') + ' — import PDF et galerie haute résolution'"
+    />
+
+    <section class="upload-panel">
+      <div
+        class="dropzone"
+        [class.dragging]="dragging()"
+        (dragover)="onDragOver($event)"
+        (dragleave)="dragging.set(false)"
+        (drop)="onDrop($event)"
+        (click)="fileInput.click()"
+      >
+        <mat-icon>upload_file</mat-icon>
+        <p><strong>Déposez un PDF</strong> ici ou cliquez pour sélectionner</p>
+        <small>Chaque page est rendue en PNG haute résolution</small>
+        <input
+          #fileInput
+          type="file"
+          accept="application/pdf,.pdf"
+          hidden
+          (change)="onFileSelected($event)"
+        />
+      </div>
+
+      <div class="options">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Préfixe code plan</mat-label>
+          <input matInput [value]="prefixe()" (input)="prefixe.set(readValue($event))" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Niveau par défaut</mat-label>
+          <input matInput [value]="niveauDefaut()" (input)="niveauDefaut.set(readValue($event))" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>DPI</mat-label>
+          <input matInput type="number" [value]="dpi()" (input)="dpi.set(readNumber($event))" />
+        </mat-form-field>
+      </div>
+    </section>
+
+    @if (uploading()) {
+      <div class="progress">
+        <mat-progress-bar
+          [mode]="indeterminate() ? 'indeterminate' : 'determinate'"
+          [value]="progress()"
+        />
+        <span>
+          {{ indeterminate() ? 'Découpage haute résolution en cours…' : 'Envoi du PDF… ' + progress() + '%' }}
+        </span>
+      </div>
+    }
+
+    @if (loading()) {
+      <app-loading message="Chargement des plans…" />
+    } @else if (plans().length === 0) {
+      <app-empty-state message="Aucun plan pour ce projet." icon="map" />
+    } @else {
+      <div class="plan-grid">
+        @for (plan of plans(); track plan.id) {
+          <mat-card appearance="outlined" class="plan-card">
+            <div class="thumb">
+              @if (plan.url_fichier) {
+                <img [src]="plan.url_fichier" [alt]="plan.intitule" loading="lazy" />
+              } @else {
+                <mat-icon>image_not_supported</mat-icon>
+              }
+            </div>
+            <mat-card-content>
+              <div class="title-row">
+                <strong>{{ plan.code_plan }}</strong>
+                <span class="chip">{{ plan.niveau }}</span>
+              </div>
+              <p class="intitule">{{ plan.intitule }}</p>
+              @if (plan.batiment_zone) {
+                <p class="zone">{{ plan.batiment_zone }}</p>
+              }
+            </mat-card-content>
+            <mat-card-actions align="end">
+              <button mat-button (click)="edit(plan)">
+                <mat-icon>edit</mat-icon>
+                Éditer
+              </button>
+              <button mat-flat-button [routerLink]="['/implantation', plan.id]">
+                <mat-icon>open_with</mat-icon>
+                Ouvrir l'éditeur
+              </button>
+            </mat-card-actions>
+          </mat-card>
+        }
+      </div>
+    }

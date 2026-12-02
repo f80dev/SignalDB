@@ -1,0 +1,20 @@
+    <h2 mat-dialog-title>Importer un catalogue YAML</h2>
+    <mat-dialog-content>
+      <p class="text-hint">
+        Le fichier doit contenir une liste <code>bons_a_tirer</code> (format
+        elements_signaletique_hopital.yaml).
+      </p>
+      <input type="file" accept=".yaml,.yml" (change)="onFile($event)" />
+      <mat-slide-toggle [checked]="useAi()" (change)="useAi.set($event.checked)">
+        Enrichissement IA (DeepSeek / Claude)
+      </mat-slide-toggle>
+      @if (fileName()) {
+        <p class="file">Sélection : {{ fileName() }}</p>
+      }
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      <button mat-button (click)="ref.close()">Annuler</button>
+      <button mat-flat-button [disabled]="!file()" (click)="submit()">
+        Importer
+      </button>
+    </mat-dialog-actions>

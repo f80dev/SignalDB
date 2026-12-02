@@ -1,0 +1,822 @@
+@use '@angular/material' as mat;
+
+/* ==========================================================================
+   1. Thème et base
+   ========================================================================== */
+
+html {
+  height: 100%;
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$azure-palette,
+        tertiary: mat.$blue-palette,
+      ),
+      typography: Roboto,
+      density: 0,
+    )
+  );
+}
+
+html.dark-theme {
+  color-scheme: dark;
+  @include mat.theme(
+    (
+      color: (
+        theme-type: dark,
+        primary: mat.$azure-palette,
+        tertiary: mat.$blue-palette,
+      ),
+      typography: Roboto,
+      density: 0,
+    )
+  );
+}
+
+body {
+  color-scheme: light;
+  background-color: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-medium);
+  margin: 0;
+  height: 100%;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+.error-snackbar {
+  --mdc-snackbar-container-color: var(--mat-sys-error-container);
+  --mdc-snackbar-supporting-text-color: var(--mat-sys-on-error-container);
+  --mat-snack-bar-button-color: var(--mat-sys-on-error-container);
+}
+
+.mat-mdc-form-field {
+  width: 100%;
+}
+
+/* ==========================================================================
+   2. Motifs communs à l'ensemble des modules
+   ========================================================================== */
+
+/* --- Tableaux de données (catalogue, projets) --- */
+.table-shell {
+  background: var(--mat-sys-surface-container-low);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.table-full {
+  width: 100%;
+}
+
+.cell-right {
+  text-align: right;
+}
+
+.table-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+/* --- Formulaires en dialogue (catalogue, plans, projets) --- */
+.dialog-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding-top: 8px;
+  min-width: min(520px, 80vw);
+}
+
+.dialog-grid--full {
+  grid-column: span 2;
+}
+
+/* --- Puces et badges (catalogue, plans, projets, implantation) --- */
+.chip {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+  font-size: 12px;
+}
+
+.chip--offset {
+  margin-left: 6px;
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+  font-size: 12px;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.badge--active {
+  padding: 4px 10px;
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+/* --- Texte d'aide --- */
+.text-hint {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+/* --- Actions empilées (formulaire d'implantation) --- */
+.stack-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* ==========================================================================
+   3. Composants partagés
+   ========================================================================== */
+
+app-page-header {
+  .page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+
+  .page-header h1 {
+    margin: 0;
+    font: var(--mat-sys-headline-small);
+  }
+
+  .page-header p {
+    margin: 4px 0 0;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .page-header__actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+}
+
+app-empty-state {
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 48px 16px;
+    color: var(--mat-sys-on-surface-variant);
+    text-align: center;
+  }
+
+  .empty-state mat-icon {
+    width: 48px;
+    height: 48px;
+    font-size: 48px;
+  }
+}
+
+app-loading {
+  .loading-state {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 40px;
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+/* ==========================================================================
+   4. Module « shell » (structure générale de l'application)
+   ========================================================================== */
+
+app-shell {
+  .shell {
+    height: 100vh;
+  }
+
+  .sidenav {
+    width: 230px;
+    border-right: 1px solid var(--mat-sys-outline-variant);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 20px 16px;
+    font: var(--mat-sys-title-large);
+    color: var(--mat-sys-primary);
+  }
+
+  .brand mat-icon {
+    font-size: 30px;
+    width: 30px;
+    height: 30px;
+  }
+
+  .toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+    background: var(--mat-sys-surface);
+    gap: 12px;
+  }
+
+  .spacer {
+    flex: 1;
+  }
+
+  .project-select {
+    width: 320px;
+    max-width: 40vw;
+  }
+
+  .content {
+    padding: 24px;
+    max-width: 1500px;
+    margin: 0 auto;
+  }
+
+  a.active {
+    background: var(--mat-sys-secondary-container);
+  }
+}
+
+/* ==========================================================================
+   5. Module « projets »
+   ========================================================================== */
+
+app-project-form-dialog {
+  .dialog-grid {
+    min-width: min(560px, 80vw);
+  }
+}
+
+/* ==========================================================================
+   6. Module « plans »
+   ========================================================================== */
+
+app-plans-page {
+  .upload-panel {
+    display: grid;
+    grid-template-columns: minmax(280px, 2fr) minmax(260px, 1fr);
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .dropzone {
+    border: 2px dashed var(--mat-sys-outline);
+    border-radius: 16px;
+    padding: 24px;
+    text-align: center;
+    cursor: pointer;
+    background: var(--mat-sys-surface-container-low);
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+
+  .dropzone.dragging {
+    border-color: var(--mat-sys-primary);
+    background: var(--mat-sys-primary-container);
+  }
+
+  .dropzone mat-icon {
+    font-size: 40px;
+    width: 40px;
+    height: 40px;
+    color: var(--mat-sys-primary);
+  }
+
+  .dropzone p {
+    margin: 8px 0 4px;
+  }
+
+  .dropzone small {
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .options {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    justify-content: center;
+  }
+
+  .progress {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 20px;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .plan-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 18px;
+  }
+
+  .plan-card {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .thumb {
+    height: 170px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--mat-sys-surface-container-high);
+    overflow: hidden;
+  }
+
+  .thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .intitule {
+    margin: 8px 0 0;
+  }
+
+  .zone {
+    margin: 4px 0 0;
+    color: var(--mat-sys-on-surface-variant);
+    font-size: 13px;
+  }
+
+  @media (max-width: 800px) {
+    .upload-panel {
+      grid-template-columns: 1fr;
+    }
+  }
+}
+
+app-plan-edit-dialog {
+  .dialog-grid {
+    min-width: min(520px, 80vw);
+  }
+}
+
+/* ==========================================================================
+   7. Module « catalogue »
+   ========================================================================== */
+
+app-catalogue-page {
+  .filters {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+
+  .filters .search {
+    min-width: 300px;
+    flex: 1;
+  }
+
+  .report {
+    border: 1px solid var(--mat-sys-outline-variant);
+    background: var(--mat-sys-surface-container-low);
+    border-radius: 12px;
+    padding: 12px 16px;
+    margin-bottom: 18px;
+  }
+
+  .report-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .report p {
+    margin: 4px 0;
+  }
+
+  .warnings,
+  .errors {
+    margin: 8px 0 0;
+    padding-left: 20px;
+    max-height: 140px;
+    overflow: auto;
+    font-size: 13px;
+  }
+
+  .warnings {
+    color: var(--mat-sys-tertiary);
+  }
+
+  .errors {
+    color: var(--mat-sys-error);
+  }
+
+  .importing {
+    margin-bottom: 16px;
+  }
+}
+
+app-element-edit-dialog {
+  .dialog-grid {
+    min-width: min(680px, 82vw);
+  }
+}
+
+app-element-duplicate-dialog {
+  .mode {
+    margin: 4px 0 16px;
+  }
+
+  .dialog-grid {
+    min-width: min(620px, 82vw);
+  }
+}
+
+app-import-yaml-dialog {
+  .file {
+    margin-top: 12px;
+    font-weight: 500;
+  }
+
+  code {
+    background: var(--mat-sys-surface-container-high);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+}
+
+/* ==========================================================================
+   8. Module « implantation » (éditeur de plan)
+   ========================================================================== */
+
+app-implantation-page {
+  .editor {
+    display: grid;
+    grid-template-columns: 280px minmax(0, 1fr) 320px;
+    gap: 14px;
+    height: calc(100vh - 112px);
+  }
+
+  .pane {
+    background: var(--mat-sys-surface-container-low);
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .pane-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px 8px;
+  }
+
+  .pane-head h2 {
+    margin: 0;
+    font: var(--mat-sys-title-medium);
+  }
+
+  .text-hint {
+    margin: 0 14px 8px;
+    font-size: 12px;
+  }
+
+  .search {
+    margin: 0 14px 8px;
+  }
+
+  .element-list {
+    overflow: auto;
+    padding: 0 10px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .element-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: 10px;
+    background: var(--mat-sys-surface);
+    cursor: grab;
+    text-align: left;
+    color: inherit;
+  }
+
+  .element-item.armed {
+    border-color: var(--mat-sys-primary);
+    background: var(--mat-sys-primary-container);
+  }
+
+  .element-item .support {
+    min-width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--mat-sys-primary);
+    color: var(--mat-sys-on-primary);
+    font-weight: 700;
+    font-size: 12px;
+  }
+
+  .element-item .texts {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .element-item .texts small {
+    color: var(--mat-sys-on-surface-variant);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .center {
+    background: var(--mat-sys-surface-container-high);
+  }
+
+  .viewer-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    flex-wrap: wrap;
+  }
+
+  .plan-meta {
+    display: flex;
+    flex-direction: column;
+    font-size: 12px;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .plan-meta strong {
+    font-size: 14px;
+    color: var(--mat-sys-on-surface);
+  }
+
+  .zoom {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 13px;
+  }
+
+  .viewport {
+    position: relative;
+    flex: 1;
+    overflow: hidden;
+    cursor: grab;
+    touch-action: none;
+    background: var(--mat-sys-surface-container-highest);
+  }
+
+  .viewport.armed {
+    cursor: crosshair;
+  }
+
+  .viewport:active {
+    cursor: grabbing;
+  }
+
+  .layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+    will-change: transform;
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.25);
+  }
+
+  .layer img {
+    display: block;
+    user-select: none;
+  }
+
+  .markers {
+    position: absolute;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    overflow: visible;
+  }
+
+  .markers .marker {
+    pointer-events: auto;
+    cursor: move;
+  }
+
+  .viewport-empty {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    color: var(--mat-sys-on-surface-variant);
+    pointer-events: none;
+  }
+
+  .viewport-empty mat-icon {
+    font-size: 42px;
+    width: 42px;
+    height: 42px;
+  }
+
+  .right .implantation-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 0 14px 10px;
+    max-height: 38%;
+    overflow: auto;
+  }
+
+  .right .implantation-list .list-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--mat-sys-on-surface-variant);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .right .implantation-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: 10px;
+    background: var(--mat-sys-surface);
+    cursor: pointer;
+  }
+
+  .right .implantation-item.selected {
+    border-color: var(--mat-sys-primary);
+    background: var(--mat-sys-primary-container);
+  }
+
+  .right .implantation-item .texts {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .right .implantation-item .texts small {
+    color: var(--mat-sys-on-surface-variant);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .right .implantation-item .actions {
+    display: flex;
+    align-items: center;
+    gap: 0;
+  }
+
+  .right .implantation-item .actions button {
+    width: 32px;
+    height: 32px;
+    padding: 4px;
+  }
+
+  .right .implantation-item .actions mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+
+  .right .form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 0 14px 14px;
+    overflow: auto;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .row2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .angle-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    margin-bottom: 4px;
+  }
+
+  .angle mat-slider {
+    width: 100%;
+  }
+
+  .coords {
+    font-size: 12px;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  @media (max-width: 1200px) {
+    .editor {
+      grid-template-columns: 220px minmax(0, 1fr);
+      height: auto;
+    }
+
+    .pane.right {
+      grid-column: 1 / -1;
+      max-height: 60vh;
+    }
+
+    .center {
+      min-height: 60vh;
+    }
+  }
+}
+
+/* ==========================================================================
+   Paramètres
+   ========================================================================== */
+
+.settings-panel {
+  background: var(--mat-sys-surface-container-low);
+  border-radius: 14px;
+  padding: 8px 18px;
+  max-width: 760px;
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.settings-row:last-child {
+  border-bottom: none;
+}
+
+.settings-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.settings-label mat-icon {
+  color: var(--mat-sys-primary);
+}
+
+.settings-label div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settings-label small {
+  color: var(--mat-sys-on-surface-variant);
+}

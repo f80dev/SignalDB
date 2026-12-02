@@ -1,0 +1,105 @@
+import { Page } from './common.model';
+
+export type Environnement = 'INTERIEUR' | 'EXTERIEUR' | 'MIXTE';
+export type ModePose =
+  | 'MURAL'
+  | 'DRAPEAU'
+  | 'SUSPENDU'
+  | 'AUTOPORTANT'
+  | 'VITROPHANIE'
+  | 'SOL'
+  | 'PLAFOND'
+  | 'FACADE'
+  | 'MAIN_COURANTE';
+
+export const ENVIRONNEMENTS: Environnement[] = ['INTERIEUR', 'EXTERIEUR', 'MIXTE'];
+export const MODES_POSE: ModePose[] = [
+  'MURAL',
+  'DRAPEAU',
+  'SUSPENDU',
+  'AUTOPORTANT',
+  'VITROPHANIE',
+  'SOL',
+  'PLAFOND',
+  'FACADE',
+  'MAIN_COURANTE',
+];
+
+export interface ElementSignaletique {
+  id: number;
+  parent_element_id?: number | null;
+  parent_code_element?: string | null;
+  code_element: string;
+  code_support?: string | null;
+  categorie: string;
+  titre: string;
+  support_materiau?: string | null;
+  decoration_standard?: string | null;
+  dimensions_mm?: Record<string, unknown> | unknown[] | null;
+  typographie_standard?: string | null;
+  fixation_standard?: string | null;
+  environnement?: string | null;
+  mode_pose?: string | null;
+  nombre_faces?: number | null;
+  hauteur_pose_pmr_mm?: number | null;
+  est_modulable?: boolean | null;
+  prix_unitaire_ref_ht?: number | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface ElementFilters {
+  page?: number;
+  page_size?: number;
+  categorie?: string | null;
+  code_support?: string | null;
+  environnement?: string | null;
+  search?: string | null;
+}
+
+export type ElementPage = Page<ElementSignaletique>;
+
+export interface ElementUpdate {
+  code_element?: string;
+  categorie?: string;
+  titre?: string;
+  code_support?: string | null;
+  support_materiau?: string | null;
+  decoration_standard?: string | null;
+  dimensions_mm?: Record<string, unknown> | unknown[] | null;
+  typographie_standard?: string | null;
+  fixation_standard?: string | null;
+  environnement?: Environnement | null;
+  mode_pose?: ModePose | null;
+  hauteur_pose_pmr_mm?: number | null;
+  est_modulable?: boolean | null;
+  prix_unitaire_ref_ht?: number | null;
+}
+
+export interface BatchVariation {
+  suffixe_code: string;
+  champ: string;
+  valeur: unknown;
+}
+
+export interface ElementDuplicatePayload {
+  new_code_element?: string;
+  code_template?: string;
+  variations?: Record<string, unknown>;
+  batch_variations?: BatchVariation[];
+}
+
+export interface ElementImportItem {
+  code_element: string;
+  status: 'created' | 'updated' | 'error';
+  message?: string | null;
+}
+
+export interface ElementImportReport {
+  created: number;
+  updated: number;
+  errors: string[];
+  items: ElementImportItem[];
+  ai_used: boolean;
+  warnings: string[];
+}

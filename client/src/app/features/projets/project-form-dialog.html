@@ -1,0 +1,52 @@
+    <h2 mat-dialog-title>{{ title }}</h2>
+    <mat-dialog-content>
+      <form [formGroup]="form" class="dialog-grid" (ngSubmit)="submit()">
+        <mat-form-field appearance="outline">
+          <mat-label>Référence affaire *</mat-label>
+          <input matInput formControlName="reference_affaire" />
+          @if (form.controls.reference_affaire.invalid && form.controls.reference_affaire.touched) {
+            <mat-error>Référence requise</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Nom *</mat-label>
+          <input matInput formControlName="nom" />
+          @if (form.controls.nom.invalid && form.controls.nom.touched) {
+            <mat-error>Nom requis</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field appearance="outline" class="dialog-grid--full">
+          <mat-label>Objet</mat-label>
+          <input matInput formControlName="objet" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" class="dialog-grid--full">
+          <mat-label>Adresse</mat-label>
+          <input matInput formControlName="adresse" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Client / groupe</mat-label>
+          <input matInput formControlName="client_groupe" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Entité client</mat-label>
+          <input matInput formControlName="client_entite" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" class="dialog-grid--full">
+          <mat-label>Maîtrise d'œuvre</mat-label>
+          <input matInput formControlName="maitrise_oeuvre" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" class="dialog-grid--full">
+          <mat-label>Type de bâtiment</mat-label>
+          <mat-select formControlName="type_batiment">
+            <mat-option [value]="null">— Non précisé —</mat-option>
+            @for (type of typeBatiments; track type.code) {
+              <mat-option [value]="type.code">{{ type.label }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      </form>
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      <button mat-button (click)="ref.close()">Annuler</button>
+      <button mat-flat-button (click)="submit()">{{ submitLabel }}</button>
+    </mat-dialog-actions>

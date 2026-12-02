@@ -1,0 +1,25 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: postgres_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: hhoareau
+      POSTGRES_PASSWORD: hh4271
+      POSTGRES_DB: signaldb
+    ports:
+      - "5432:5432"
+    volumes:
+      - /home/hhoareau/tmp/db:/var/lib/postgresql/data
+      # Scripts d'init : joués au premier démarrage seulement (volume vide) :
+      #   CREATE ROLE hhoareau WITH LOGIN SUPERUSER CREATEDB CREATEROLE PASSWORD 'hh4271';
+      #   CREATE DATABASE signaldb OWNER hhoareau;
+      # Sur un volume déjà initialisé, appliquer le .sql à la main :
+      #   docker exec -i -e PGPASSWORD=hh4271 postgres_db psql -h 127.0.0.1 -U admin -d postgres < initdb/01-init-role-db.sql
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U hhoareau -d signaldb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s

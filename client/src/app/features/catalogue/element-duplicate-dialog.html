@@ -1,0 +1,60 @@
+    <h2 mat-dialog-title>Dupliquer {{ data.code_element }}</h2>
+    <mat-dialog-content>
+      <mat-button-toggle-group
+        [value]="mode()"
+        (change)="mode.set($event.value)"
+        class="mode"
+      >
+        <mat-button-toggle value="simple">Variation simple</mat-button-toggle>
+        <mat-button-toggle value="batch">Série (batch)</mat-button-toggle>
+      </mat-button-toggle-group>
+
+      <form [formGroup]="form" class="dialog-grid">
+        @if (mode() === 'simple') {
+          <mat-form-field appearance="outline" class="dialog-grid--full">
+            <mat-label>Nouveau code élément</mat-label>
+            <input matInput formControlName="new_code_element" />
+          </mat-form-field>
+          <mat-form-field appearance="outline" class="dialog-grid--full">
+            <mat-label>Titre</mat-label>
+            <input matInput formControlName="titre" />
+          </mat-form-field>
+          <mat-form-field appearance="outline" class="dialog-grid--full">
+            <mat-label>Texte d'étiquette / décoration</mat-label>
+            <textarea matInput rows="2" formControlName="decoration_standard"></textarea>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Hauteur chiffres (mm)</mat-label>
+            <input matInput type="number" formControlName="hauteur_mm" />
+          </mat-form-field>
+        } @else {
+          <mat-form-field appearance="outline" class="dialog-grid--full">
+            <mat-label>Modèle de code</mat-label>
+            <input matInput formControlName="code_template" />
+            <mat-hint>Variables : &#123;source_code&#125;, &#123;suffixe&#125;</mat-hint>
+          </mat-form-field>
+          <mat-form-field appearance="outline" class="dialog-grid--full">
+            <mat-label>Suffixes (un par ligne ou séparés par des virgules)</mat-label>
+            <textarea matInput rows="4" formControlName="suffixes"></textarea>
+          </mat-form-field>
+          <mat-form-field appearance="outline" class="dialog-grid--full">
+            <mat-label>Modèle de titre</mat-label>
+            <input matInput formControlName="titre_template" />
+            <mat-hint>Ex. Chambre &#123;suffixe&#125;</mat-hint>
+          </mat-form-field>
+          <mat-form-field appearance="outline" class="dialog-grid--full">
+            <mat-label>Modèle de décoration</mat-label>
+            <input matInput formControlName="decoration_template" />
+            <mat-hint>Ex. Texte : Chambre &#123;suffixe&#125;</mat-hint>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Hauteur chiffres (mm)</mat-label>
+            <input matInput type="number" formControlName="hauteur_mm" />
+          </mat-form-field>
+        }
+      </form>
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      <button mat-button (click)="ref.close()">Annuler</button>
+      <button mat-flat-button (click)="submit()">Dupliquer</button>
+    </mat-dialog-actions>

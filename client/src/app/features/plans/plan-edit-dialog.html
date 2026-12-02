@@ -1,0 +1,25 @@
+    <h2 mat-dialog-title>Métadonnées du plan</h2>
+    <mat-dialog-content>
+      <form [formGroup]="form" class="dialog-grid" (ngSubmit)="submit()">
+        <mat-form-field appearance="outline">
+          <mat-label>Code plan</mat-label>
+          <input matInput formControlName="code_plan" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Niveau</mat-label>
+          <input matInput formControlName="niveau" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Bâtiment / zone</mat-label>
+          <input matInput formControlName="batiment_zone" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Intitulé</mat-label>
+          <input matInput formControlName="intitule" />
+        </mat-form-field>
+      </form>
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      <button mat-button (click)="ref.close()">Annuler</button>
+      <button mat-flat-button (click)="submit()">Enregistrer</button>
+    </mat-dialog-actions>

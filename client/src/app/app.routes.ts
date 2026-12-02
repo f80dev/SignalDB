@@ -1,0 +1,50 @@
+import { Routes } from '@angular/router';
+import { projectActiveGuard } from './core/guards/project-active.guard';
+
+export const routes: Routes = [
+  {
+    path: '',
+    loadComponent: () =>
+      import('./features/shell/shell.component').then((m) => m.ShellComponent),
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'projets' },
+      {
+        path: 'projets',
+        loadComponent: () =>
+          import('./features/projets/projets-page.component').then(
+            (m) => m.ProjetsPageComponent,
+          ),
+      },
+      {
+        path: 'plans',
+        canActivate: [projectActiveGuard],
+        loadComponent: () =>
+          import('./features/plans/plans-page.component').then(
+            (m) => m.PlansPageComponent,
+          ),
+      },
+      {
+        path: 'catalogue',
+        loadComponent: () =>
+          import('./features/catalogue/catalogue-page.component').then(
+            (m) => m.CataloguePageComponent,
+          ),
+      },
+      {
+        path: 'settings',
+        loadComponent: () =>
+          import('./features/settings/settings-page.component').then(
+            (m) => m.SettingsPageComponent,
+          ),
+      },
+      {
+        path: 'implantation/:planId',
+        loadComponent: () =>
+          import('./features/implantation/implantation-page.component').then(
+            (m) => m.ImplantationPageComponent,
+          ),
+      },
+    ],
+  },
+  { path: '**', redirectTo: 'projets' },
+];

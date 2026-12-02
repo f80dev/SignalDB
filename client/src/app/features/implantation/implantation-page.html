@@ -1,0 +1,285 @@
+    @if (!plan()) {
+      <app-loading message="Chargement du plan…" />
+    } @else {
+      <div class="editor">
+        <aside class="pane left">
+          <div class="pane-head">
+            <h2>Catalogue</h2>
+            <span class="badge">{{ filteredElements().length }}</span>
+          </div>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">
+            <mat-label>Rechercher un élément</mat-label>
+            <mat-icon matPrefix>search</mat-icon>
+            <input
+              matInput
+              [value]="elementSearch()"
+              (input)="elementSearch.set(readValue($event))"
+            />
+          </mat-form-field>
+          <p class="text-hint">
+            Glissez un élément sur le plan, ou cliquez pour l'armer puis cliquez sur le plan.
+          </p>
+          <div class="element-list">
+            @for (element of filteredElements(); track element.id) {
+              <button
+                type="button"
+                class="element-item"
+                [class.armed]="armedElementId() === element.id"
+                draggable="true"
+                (dragstart)="onElementDragStart($event, element)"
+                (click)="armElement(element)"
+              >
+                <span class="support">{{ element.code_support || '•' }}</span>
+                <span class="texts">
+                  <strong>{{ element.code_element }}</strong>
+                  <small>{{ element.titre }}</small>
+                </span>
+                <mat-icon>{{ armedElementId() === element.id ? 'my_location' : 'drag_indicator' }}</mat-icon>
+              </button>
+            }
+          </div>
+        </aside>
+
+        <section class="pane center">
+          <div class="viewer-toolbar">
+            <div class="plan-meta">
+              <strong>{{ plan()?.code_plan }}</strong>
+              <span>{{ plan()?.niveau }} — {{ plan()?.intitule }}</span>
+            </div>
+            <div class="zoom">
+              <button mat-icon-button matTooltip="Zoom -" (click)="zoomBy(0.8)">
+                <mat-icon>remove</mat-icon>
+              </button>
+              <span>{{ zoomPercent() }}%</span>
+              <button mat-icon-button matTooltip="Zoom +" (click)="zoomBy(1.25)">
+                <mat-icon>add</mat-icon>
+              </button>
+              <button mat-stroked-button (click)="fitToScreen()">
+                <mat-icon>fit_screen</mat-icon>
+                Ajuster
+              </button>
+              <button
+                mat-stroked-button
+                [disabled]="exporting()"
+                matTooltip="Export SVG pour Adobe Illustrator"
+                (click)="exportSvg()"
+              >
+                <mat-icon>download</mat-icon>
+                Export SVG
+              </button>
+              <button
+                mat-flat-button
+                color="primary"
+                [disabled]="aiGenerating()"
+                matTooltip="Positionner les éléments du catalogue sur le plan via DeepSeek"
+                (click)="generateAi()"
+              >
+                <mat-icon>auto_awesome</mat-icon>
+                {{ aiGenerating() ? 'Positionnement IA…' : 'Positionnement IA' }}
+              </button>
+            </div>
+          </div>
+
+          <div
+            #viewport
+            class="viewport"
+            [class.armed]="armedElementId() !== null"
+            (wheel)="onWheel($event)"
+            (pointerdown)="onPointerDown($event)"
+            (pointermove)="onPointerMove($event)"
+            (pointerup)="onPointerUp($event)"
+            (pointerleave)="onPointerUp($event)"
+            (dragover)="onDragOver($event)"
+            (drop)="onDrop($event)"
+          >
+            <div
+              class="layer"
+              [style.transform]="transform()"
+              [style.width.px]="planWidth()"
+              [style.height.px]="planHeight()"
+            >
+              @if (plan()?.url_fichier) {
+                <img
+                  [src]="plan()?.url_fichier"
+                  [style.width.px]="planWidth()"
+                  [style.height.px]="planHeight()"
+                  alt="Plan"
+                  draggable="false"
+                  (load)="fitToScreen()"
+                />
+              }
+              <svg
+                class="markers"
+                [attr.width]="planWidth()"
+                [attr.height]="planHeight()"
+                [attr.viewBox]="'0 0 ' + planWidth() + ' ' + planHeight()"
+              >
+                @for (implantation of implantations(); track implantation.id) {
+                  <g
+                    class="marker"
+                    [class.selected]="selectedId() === implantation.id"
+                    [attr.transform]="
+                      'translate(' + (implantation.coord_x ?? 0) + ',' + (implantation.coord_y ?? 0) + ')'
+                    "
+                    (pointerdown)="startMarkerDrag($event, implantation)"
+                    (pointermove)="moveMarker($event, implantation)"
+                    (pointerup)="endMarkerDrag($event, implantation)"
+                    (wheel)="onMarkerWheel($event, implantation)"
+                  >
+                    <circle
+                      [attr.r]="selectedId() === implantation.id ? 17 : 14"
+                      [attr.fill]="selectedId() === implantation.id ? '#0b57d0' : '#1f4e78'"
+                      stroke="#ffffff"
+                      stroke-width="2"
+                    />
+                    <text
+                      text-anchor="middle"
+                      dominant-baseline="central"
+                      fill="#ffffff"
+                      font-size="11"
+                      font-weight="700"
+                    >
+                      {{ implantation.code_support || '•' }}
+                    </text>
+                    <g [attr.transform]="'rotate(' + (implantation.angle_deg ?? 0) + ')'">
+                      <line x1="17" y1="0" x2="31" y2="0" stroke="#1f4e78" stroke-width="3" />
+                      <polygon points="33,0 26,-4 26,4" fill="#1f4e78" />
+                    </g>
+                  </g>
+                }
+              </svg>
+            </div>
+            @if (implantations().length === 0) {
+              <div class="viewport-empty">
+                <mat-icon>touch_app</mat-icon>
+                <p>Déposez un élément du catalogue sur ce plan</p>
+              </div>
+            }
+          </div>
+        </section>
+
+        <aside class="pane right">
+          <div class="pane-head">
+            <h2>Implantation</h2>
+            @if (selected(); as sel) {
+              <span class="badge">{{ sel.code_implantation }}</span>
+            }
+          </div>
+
+          <div class="implantation-list">
+            <div class="list-head">
+              <span>Liste des implantations</span>
+              <span class="badge">{{ implantations().length }}</span>
+            </div>
+            @if (implantations().length === 0) {
+              <p class="text-hint">Aucune implantation sur ce plan.</p>
+            }
+            @for (item of implantations(); track item.id) {
+              <div
+                class="implantation-item"
+                [class.selected]="selectedId() === item.id"
+                (click)="select(item)"
+              >
+                <div class="texts">
+                  <strong>{{ item.code_implantation }}</strong>
+                  <small>
+                    {{ item.code_element || '—' }}
+                    @if (item.coord_x !== null && item.coord_x !== undefined) {
+                      · X {{ item.coord_x }} / Y {{ item.coord_y ?? 0 }}
+                    }
+                  </small>
+                </div>
+                <div class="actions">
+                  <button
+                    mat-icon-button
+                    matTooltip="Centrer le plan sur cette implantation"
+                    (click)="centerOn(item); $event.stopPropagation()"
+                  >
+                    <mat-icon>center_focus_strong</mat-icon>
+                  </button>
+                  <button
+                    mat-icon-button
+                    color="warn"
+                    matTooltip="Supprimer cette implantation"
+                    (click)="removeItem(item); $event.stopPropagation()"
+                  >
+                    <mat-icon>delete</mat-icon>
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+
+          @if (draft(); as d) {
+            <div class="form">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Code implantation</mat-label>
+                <input matInput [ngModel]="d.code_implantation" (ngModelChange)="patchDraft('code_implantation', $event)" />
+              </mat-form-field>
+              <div class="row2">
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>Quantité</mat-label>
+                  <input matInput type="number" [ngModel]="d.quantite" (ngModelChange)="patchDraft('quantite', +$event)" />
+                </mat-form-field>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>Hauteur pose (mm)</mat-label>
+                  <input
+                    matInput
+                    type="number"
+                    [ngModel]="d.hauteur_pose_reelle_mm"
+                    (ngModelChange)="patchDraft('hauteur_pose_reelle_mm', $event === null ? null : +$event)"
+                  />
+                </mat-form-field>
+              </div>
+              <div class="row2">
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>Zone</mat-label>
+                  <input matInput [ngModel]="d.zone" (ngModelChange)="patchDraft('zone', $event)" />
+                </mat-form-field>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>Statut</mat-label>
+                  <mat-select [ngModel]="d.statut" (ngModelChange)="patchDraft('statut', $event)">
+                    @for (statut of statuts; track statut) {
+                      <mat-option [value]="statut">{{ statut }}</mat-option>
+                    }
+                    @if (!isKnownStatut(d.statut)) {
+                      <mat-option [value]="d.statut">{{ d.statut }}</mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
+              </div>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Localisation</mat-label>
+                <input matInput [ngModel]="d.localisation" (ngModelChange)="patchDraft('localisation', $event)" />
+              </mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Texte d'étiquette (contenu spécifique)</mat-label>
+                <textarea matInput rows="3" [ngModel]="d.texte" (ngModelChange)="patchDraft('texte', $event)"></textarea>
+              </mat-form-field>
+
+
+              <div class="coords">
+                X : {{ selected()?.coord_x ?? 0 }} — Y : {{ selected()?.coord_y ?? 0 }}
+              </div>
+
+              <div class="stack-actions">
+                <button mat-flat-button [disabled]="saving()" (click)="save()">
+                  <mat-icon>save</mat-icon>
+                  Enregistrer
+                </button>
+                <button mat-stroked-button [disabled]="saving()" (click)="duplicate()">
+                  <mat-icon>content_copy</mat-icon>
+                  Dupliquer (varier l'étiquette)
+                </button>
+                <button mat-stroked-button color="warn" [disabled]="saving()" (click)="remove()">
+                  <mat-icon>delete</mat-icon>
+                  Supprimer
+                </button>
+              </div>
+            </div>
+          } @else {
+            <app-empty-state message="Sélectionnez un marqueur sur le plan." icon="ads_click" />
+          }
+        </aside>
+      </div>
+    }

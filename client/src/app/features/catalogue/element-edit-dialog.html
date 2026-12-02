@@ -1,0 +1,65 @@
+    <h2 mat-dialog-title>Modifier {{ data.code_element }}</h2>
+    <mat-dialog-content>
+      <form [formGroup]="form" class="dialog-grid" (ngSubmit)="submit()">
+        <mat-form-field appearance="outline">
+          <mat-label>Code élément</mat-label>
+          <input matInput formControlName="code_element" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Code support</mat-label>
+          <input matInput formControlName="code_support" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" class="dialog-grid--full">
+          <mat-label>Titre</mat-label>
+          <input matInput formControlName="titre" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" class="dialog-grid--full">
+          <mat-label>Catégorie</mat-label>
+          <input matInput formControlName="categorie" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Environnement</mat-label>
+          <mat-select formControlName="environnement">
+            @for (env of environnements; track env) {
+              <mat-option [value]="env">{{ env }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Mode de pose</mat-label>
+          <mat-select formControlName="mode_pose">
+            <mat-option [value]="null">—</mat-option>
+            @for (mode of modes; track mode) {
+              <mat-option [value]="mode">{{ mode }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Hauteur pose PMR (mm)</mat-label>
+          <input matInput type="number" formControlName="hauteur_pose_pmr_mm" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Prix unitaire HT</mat-label>
+          <input matInput type="number" formControlName="prix_unitaire_ref_ht" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" class="dialog-grid--full">
+          <mat-label>Support / matériau</mat-label>
+          <input matInput formControlName="support_materiau" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" class="dialog-grid--full">
+          <mat-label>Décoration standard</mat-label>
+          <textarea matInput rows="2" formControlName="decoration_standard"></textarea>
+        </mat-form-field>
+        <mat-form-field appearance="outline" class="dialog-grid--full">
+          <mat-label>Fixation standard</mat-label>
+          <input matInput formControlName="fixation_standard" />
+        </mat-form-field>
+        <mat-checkbox formControlName="est_modulable" class="dialog-grid--full">
+          Élément modulable
+        </mat-checkbox>
+      </form>
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      <button mat-button (click)="ref.close()">Annuler</button>
+      <button mat-flat-button (click)="submit()">Enregistrer</button>
+    </mat-dialog-actions>

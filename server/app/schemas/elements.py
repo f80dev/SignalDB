@@ -1,0 +1,213 @@
+from __future__ import annotations
+
+from datetime import datetime
+from decimal import Decimal
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.schemas.common import Page
+
+Environnement = Literal["INTERIEUR", "EXTERIEUR", "MIXTE"]
+ModePose = Literal[
+    "MURAL",
+    "DRAPEAU",
+    "SUSPENDU",
+    "AUTOPORTANT",
+    "VITROPHANIE",
+    "SOL",
+    "PLAFOND",
+    "FACADE",
+    "MAIN_COURANTE",
+]
+TypeEclairage = Literal[
+    "AUCUN",
+    "RETROECLAIRE_LED",
+    "ECLAIRE_FACE",
+    "ECLAIRE_TRANCHE",
+    "ECRAN_DYNAMIQUE",
+]
+
+ENVIRONNEMENTS = ("INTERIEUR", "EXTERIEUR", "MIXTE")
+MODES_POSE = (
+    "MURAL",
+    "DRAPEAU",
+    "SUSPENDU",
+    "AUTOPORTANT",
+    "VITROPHANIE",
+    "SOL",
+    "PLAFOND",
+    "FACADE",
+    "MAIN_COURANTE",
+)
+
+
+class ElementOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    parent_element_id: int | None = None
+    parent_code_element: str | None = None
+    code_element: str
+    code_support: str | None = None
+    categorie: str
+    titre: str
+    support_materiau: str | None = None
+    decoration_standard: str | None = None
+    dimensions_mm: dict | list | None = None
+    typographie_standard: str | None = None
+    fixation_standard: str | None = None
+    environnement: str | None = None
+    mode_pose: str | None = None
+    nombre_faces: int | None = None
+    poids_kg: float | None = None
+    hauteur_pose_pmr_mm: int | None = None
+    distance_visibilite_m: float | None = None
+    distance_lisibilite_m: float | None = None
+    hauteur_caractere_min_mm: int | None = None
+    contraste_min_pct: int | None = None
+    braille_obligatoire: bool | None = None
+    relief_tactile: bool | None = None
+    doublage_sonore: bool | None = None
+    photoluminescent: bool | None = None
+    classement_feu: str | None = None
+    indice_ip: str | None = None
+    indice_ik: str | None = None
+    traitements_surface: list | dict | None = None
+    resistance_desinfection: bool | None = None
+    type_eclairage: str | None = None
+    specs_electriques: dict | None = None
+    note_calcul_requise: bool | None = None
+    specs_structure: dict | None = None
+    est_modulable: bool | None = None
+    systeme_actualisation: str | None = None
+    garantie_ans: int | None = None
+    fabricant_defaut: str | None = None
+    gamme_reference: str | None = None
+    prix_unitaire_ref_ht: float | None = None
+    eco_conception: dict | None = None
+    ifc_class: str | None = None
+    famille_bim_ref: str | None = None
+    modele_3d_ref: str | None = None
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+
+
+class ElementCreate(BaseModel):
+    code_element: str = Field(min_length=1, max_length=60)
+    code_support: str | None = Field(default=None, max_length=30)
+    categorie: str = Field(min_length=1, max_length=120)
+    titre: str = Field(min_length=1, max_length=255)
+    support_materiau: str | None = None
+    decoration_standard: str | None = None
+    dimensions_mm: dict | list | None = None
+    typographie_standard: str | None = Field(default=None, max_length=120)
+    fixation_standard: str | None = None
+    environnement: Environnement | None = "INTERIEUR"
+    mode_pose: ModePose | None = None
+    nombre_faces: int | None = Field(default=1, ge=1)
+    poids_kg: Decimal | None = Field(default=None, ge=0)
+    hauteur_pose_pmr_mm: int | None = Field(default=None, ge=0)
+    distance_visibilite_m: Decimal | None = Field(default=None, ge=0)
+    distance_lisibilite_m: Decimal | None = Field(default=None, ge=0)
+    hauteur_caractere_min_mm: int | None = Field(default=None, ge=0)
+    contraste_min_pct: int | None = Field(default=70, ge=0, le=100)
+    braille_obligatoire: bool | None = False
+    relief_tactile: bool | None = False
+    doublage_sonore: bool | None = False
+    photoluminescent: bool | None = False
+    classement_feu: str | None = Field(default=None, max_length=30)
+    indice_ip: str | None = Field(default=None, max_length=10)
+    indice_ik: str | None = Field(default=None, max_length=10)
+    traitements_surface: list | dict | None = None
+    resistance_desinfection: bool | None = False
+    type_eclairage: TypeEclairage | None = "AUCUN"
+    specs_electriques: dict | None = None
+    note_calcul_requise: bool | None = False
+    specs_structure: dict | None = None
+    est_modulable: bool | None = False
+    systeme_actualisation: str | None = Field(default=None, max_length=80)
+    garantie_ans: int | None = Field(default=2, ge=0)
+    fabricant_defaut: str | None = Field(default=None, max_length=120)
+    gamme_reference: str | None = Field(default=None, max_length=120)
+    prix_unitaire_ref_ht: Decimal | None = Field(default=None, ge=0)
+    eco_conception: dict | None = None
+    ifc_class: str | None = Field(default=None, max_length=60)
+    famille_bim_ref: str | None = Field(default=None, max_length=150)
+    modele_3d_ref: str | None = Field(default=None, max_length=255)
+
+
+class ElementUpdate(BaseModel):
+    code_element: str | None = Field(default=None, min_length=1, max_length=60)
+    code_support: str | None = Field(default=None, max_length=30)
+    categorie: str | None = Field(default=None, min_length=1, max_length=120)
+    titre: str | None = Field(default=None, min_length=1, max_length=255)
+    support_materiau: str | None = None
+    decoration_standard: str | None = None
+    dimensions_mm: dict | list | None = None
+    typographie_standard: str | None = Field(default=None, max_length=120)
+    fixation_standard: str | None = None
+    environnement: Environnement | None = None
+    mode_pose: ModePose | None = None
+    nombre_faces: int | None = Field(default=None, ge=1)
+    poids_kg: Decimal | None = Field(default=None, ge=0)
+    hauteur_pose_pmr_mm: int | None = Field(default=None, ge=0)
+    distance_visibilite_m: Decimal | None = Field(default=None, ge=0)
+    distance_lisibilite_m: Decimal | None = Field(default=None, ge=0)
+    hauteur_caractere_min_mm: int | None = Field(default=None, ge=0)
+    contraste_min_pct: int | None = Field(default=None, ge=0, le=100)
+    braille_obligatoire: bool | None = None
+    relief_tactile: bool | None = None
+    doublage_sonore: bool | None = None
+    photoluminescent: bool | None = None
+    classement_feu: str | None = Field(default=None, max_length=30)
+    indice_ip: str | None = Field(default=None, max_length=10)
+    indice_ik: str | None = Field(default=None, max_length=10)
+    traitements_surface: list | dict | None = None
+    resistance_desinfection: bool | None = None
+    type_eclairage: TypeEclairage | None = None
+    specs_electriques: dict | None = None
+    note_calcul_requise: bool | None = None
+    specs_structure: dict | None = None
+    est_modulable: bool | None = None
+    systeme_actualisation: str | None = Field(default=None, max_length=80)
+    garantie_ans: int | None = Field(default=None, ge=0)
+    fabricant_defaut: str | None = Field(default=None, max_length=120)
+    gamme_reference: str | None = Field(default=None, max_length=120)
+    prix_unitaire_ref_ht: Decimal | None = Field(default=None, ge=0)
+    eco_conception: dict | None = None
+    ifc_class: str | None = Field(default=None, max_length=60)
+    famille_bim_ref: str | None = Field(default=None, max_length=150)
+    modele_3d_ref: str | None = Field(default=None, max_length=255)
+
+
+class ElementPage(Page[ElementOut]):
+    pass
+
+
+class BatchVariation(BaseModel):
+    suffixe_code: str = Field(min_length=1)
+    champ: str = Field(min_length=1)
+    valeur: Any
+
+
+class ElementDuplicateRequest(BaseModel):
+    new_code_element: str | None = Field(default=None, max_length=60)
+    code_template: str | None = None
+    variations: dict[str, Any] = Field(default_factory=dict)
+    batch_variations: list[BatchVariation] = Field(default_factory=list)
+
+
+class ElementImportItem(BaseModel):
+    code_element: str
+    status: Literal["created", "updated", "error"]
+    message: str | None = None
+
+
+class ElementImportReport(BaseModel):
+    created: int
+    updated: int
+    errors: list[str] = Field(default_factory=list)
+    items: list[ElementImportItem] = Field(default_factory=list)
+    ai_used: bool = False
+    warnings: list[str] = Field(default_factory=list)

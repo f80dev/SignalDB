@@ -1,0 +1,62 @@
+    <app-page-header
+      title="Projets"
+      subtitle="Gestion des affaires signalétiques"
+    >
+      <button mat-flat-button (click)="openCreate()">
+        <mat-icon>add</mat-icon>
+        Nouveau projet
+      </button>
+    </app-page-header>
+
+    @if (loading()) {
+      <app-loading />
+    } @else if (projets().length === 0) {
+      <app-empty-state message="Aucun projet. Créez votre première affaire." icon="folder" />
+    } @else {
+      <div class="table-shell">
+        <table mat-table [dataSource]="projets()" class="table-full">
+          <ng-container matColumnDef="reference_affaire">
+            <th mat-header-cell *matHeaderCellDef>Référence</th>
+            <td mat-cell *matCellDef="let projet">{{ projet.reference_affaire }}</td>
+          </ng-container>
+          <ng-container matColumnDef="nom">
+            <th mat-header-cell *matHeaderCellDef>Nom</th>
+            <td mat-cell *matCellDef="let projet">{{ projet.nom }}</td>
+          </ng-container>
+          <ng-container matColumnDef="client_groupe">
+            <th mat-header-cell *matHeaderCellDef>Client</th>
+            <td mat-cell *matCellDef="let projet">{{ projet.client_groupe || '—' }}</td>
+          </ng-container>
+          <ng-container matColumnDef="type_batiment">
+            <th mat-header-cell *matHeaderCellDef>Type de bâtiment</th>
+            <td mat-cell *matCellDef="let projet">{{ typeBatimentLabel(projet.type_batiment) }}</td>
+          </ng-container>
+          <ng-container matColumnDef="maitrise_oeuvre">
+            <th mat-header-cell *matHeaderCellDef>MOE</th>
+            <td mat-cell *matCellDef="let projet">{{ projet.maitrise_oeuvre || '—' }}</td>
+          </ng-container>
+          <ng-container matColumnDef="actions">
+            <th mat-header-cell *matHeaderCellDef class="cell-right">Actions</th>
+            <td mat-cell *matCellDef="let projet" class="cell-right table-actions">
+              @if (activeId() === projet.id) {
+                <span class="badge badge--active">Actif</span>
+              } @else {
+                <button mat-stroked-button (click)="select(projet)">Sélectionner</button>
+              }
+              <button mat-icon-button matTooltip="Modifier" (click)="openEdit(projet)">
+                <mat-icon>edit</mat-icon>
+              </button>
+              <button mat-icon-button matTooltip="Exporter Excel" (click)="exportExcel(projet)">
+                <mat-icon>download</mat-icon>
+              </button>
+              <button mat-icon-button matTooltip="Supprimer" (click)="remove(projet)">
+                <mat-icon>delete</mat-icon>
+              </button>
+            </td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="columns"></tr>
+          <tr mat-row *matRowDef="let row; columns: columns"></tr>
+        </table>
+      </div>
+    }
