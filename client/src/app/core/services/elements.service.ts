@@ -25,6 +25,10 @@ export class ElementsService {
     return this.http.get<ElementPage>(this.base, { params });
   }
 
+  categories(): Observable<string[]> {
+    return this.http.get<string[]>(`${this.base}/categories`);
+  }
+
   get(id: number): Observable<ElementSignaletique> {
     return this.http.get<ElementSignaletique>(`${this.base}/${id}`);
   }

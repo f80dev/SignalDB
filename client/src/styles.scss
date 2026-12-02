@@ -255,6 +255,19 @@ app-shell {
     margin: 0 auto;
   }
 
+  /* Modules à plein écran (éditeur de plan) : aucune limite de largeur */
+  .content--full {
+    max-width: none;
+    padding: 0;
+    height: calc(100vh - 64px);
+    overflow: hidden;
+
+    app-implantation-page .editor {
+      height: 100%;
+    }
+  }
+
+
   a.active {
     background: var(--mat-sys-secondary-container);
   }
@@ -476,10 +489,52 @@ app-import-yaml-dialog {
 app-implantation-page {
   .editor {
     display: grid;
-    grid-template-columns: 280px minmax(0, 1fr) 320px;
-    gap: 14px;
+    grid-template-columns: var(--left-w, 280px) 10px minmax(0, 1fr) 10px var(--right-w, 320px);
     height: calc(100vh - 112px);
+    min-height: 0;
   }
+
+  /* Colonnes latérales repliées : le plan (colonne centrale) occupe tout l'espace */
+  .editor.left-collapsed {
+    grid-template-columns: minmax(0, 1fr) 10px var(--right-w, 320px);
+  }
+
+  .editor.right-collapsed {
+    grid-template-columns: var(--left-w, 280px) 10px minmax(0, 1fr);
+  }
+
+  .editor.left-collapsed.right-collapsed {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .editor.left-collapsed .pane.left,
+  .editor.left-collapsed .splitter--left,
+  .editor.right-collapsed .pane.right,
+  .editor.right-collapsed .splitter--right {
+    display: none;
+  }
+
+  .pane.left {
+    margin-right: 4px;
+  }
+
+  .pane.right {
+    margin-left: 4px;
+  }
+
+  .splitter {
+    cursor: col-resize;
+    background: transparent;
+    border-radius: 4px;
+    touch-action: none;
+    transition: background 0.15s ease;
+  }
+
+  .splitter:hover,
+  .splitter.dragging {
+    background: var(--mat-sys-primary-container);
+  }
+
 
   .pane {
     background: var(--mat-sys-surface-container-low);
@@ -513,13 +568,48 @@ app-implantation-page {
 
   .element-list {
     overflow: auto;
+    flex: 1;
+    min-height: 0;
     padding: 0 10px 10px;
     display: flex;
     flex-direction: column;
     gap: 6px;
   }
 
+
+  .element-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .element-row .element-item {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .ai-selection {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 0 14px 8px;
+    font-size: 12px;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .ai-selection-actions {
+    display: flex;
+    gap: 2px;
+  }
+
+  .element-item.ai-denied {
+    opacity: 0.55;
+  }
+
   .element-item {
+
     display: flex;
     align-items: center;
     gap: 10px;
@@ -537,6 +627,56 @@ app-implantation-page {
     border-color: var(--mat-sys-primary);
     background: var(--mat-sys-primary-container);
   }
+
+  .element-item.selected {
+    box-shadow: 0 0 0 2px var(--mat-sys-primary);
+  }
+
+  .element-item .texts .categorie {
+    font-style: italic;
+    font-size: 11px;
+  }
+
+  .element-details {
+    border-top: 1px solid var(--mat-sys-outline-variant);
+    padding: 10px 14px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background: var(--mat-sys-surface-container);
+  }
+
+  .element-details .details-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .element-details .details-titre {
+    margin: 0;
+    font-size: 13px;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .element-details dl {
+    margin: 0;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px 10px;
+    font-size: 12px;
+  }
+
+  .element-details dt {
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .element-details dd {
+    margin: 0;
+    text-align: right;
+    word-break: break-word;
+  }
+
 
   .element-item .support {
     min-width: 30px;
@@ -596,6 +736,13 @@ app-implantation-page {
     gap: 4px;
     font-size: 13px;
   }
+
+  .pane-toggles {
+    display: flex;
+    align-items: center;
+    gap: 0;
+  }
+
 
   .viewport {
     position: relative;
@@ -659,7 +806,24 @@ app-implantation-page {
     height: 42px;
   }
 
-  .right .implantation-list {
+  .right   .ai-report {
+    margin: 0 14px 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: 10px;
+    background: var(--mat-sys-surface);
+    font-size: 12px;
+  }
+
+  .ai-report .ai-skipped {
+    margin: 6px 0;
+    padding-left: 16px;
+    max-height: 120px;
+    overflow: auto;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .implantation-list {
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -759,9 +923,29 @@ app-implantation-page {
   }
 
   @media (max-width: 1200px) {
-    .editor {
+    .editor,
+    .editor.right-collapsed {
       grid-template-columns: 220px minmax(0, 1fr);
       height: auto;
+    }
+
+    .editor.left-collapsed,
+    .editor.left-collapsed.right-collapsed {
+      grid-template-columns: minmax(0, 1fr);
+      height: auto;
+    }
+
+    .editor.left-collapsed .pane.left {
+      display: none;
+    }
+
+    .splitter {
+      display: none;
+    }
+
+    .pane.left,
+    .pane.right {
+      margin: 0;
     }
 
     .pane.right {
@@ -773,6 +957,7 @@ app-implantation-page {
       min-height: 60vh;
     }
   }
+
 }
 
 /* ==========================================================================
@@ -819,4 +1004,29 @@ app-implantation-page {
 
 .settings-label small {
   color: var(--mat-sys-on-surface-variant);
+}
+
+.settings-row--block {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.ai-providers {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 12px 0 4px;
+}
+
+.ai-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.ai-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
 }

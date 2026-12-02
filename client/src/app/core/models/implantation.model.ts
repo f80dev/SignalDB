@@ -83,6 +83,7 @@ export interface ImplantationPage {
 export interface ImplantationAiRequest {
   plan_id: number;
   statut?: Statut;
+  element_ids?: number[];
 }
 
 export interface ImplantationAiReport {
@@ -90,5 +91,18 @@ export interface ImplantationAiReport {
   created: number;
   skipped: string[];
   warnings: string[];
+  yaml: string;
+}
+
+export interface ImplantationAiPrompt {
+  prompt: string;
+  plan_url?: string | null;
+  plan_code?: string | null;
+}
+
+export interface ImplantationAiApplyRequest {
+  plan_id: number;
+  statut?: Statut;
+  element_ids?: number[];
   yaml: string;
 }

@@ -18,7 +18,7 @@ from app.schemas.elements import (
     ElementPage,
     ElementUpdate,
 )
-from app.services import yaml_service
+from app.services import ai_settings, yaml_service
 from app.services.ai_service import build_enricher
 from app.services.duplication import build_duplicates
 
@@ -92,6 +92,17 @@ def list_elements(
     ).all()
     items = [_to_out(element, parent_code) for element, parent_code in rows]
     return ElementPage(items=items, total=total, page=page, page_size=page_size)
+
+
+@router.get("/elements/categories", response_model=list[str])
+def list_element_categories(db: Session = Depends(get_db)) -> list[str]:
+    rows = db.scalars(
+        select(ElementSignaletique.categorie)
+        .where(ElementSignaletique.categorie.is_not(None))
+        .distinct()
+        .order_by(ElementSignaletique.categorie)
+    ).all()
+    return [value for value in rows if value]
 
 
 @router.get("/elements/{element_id}", response_model=ElementOut)
@@ -187,7 +198,8 @@ def import_yaml(
     rows, errors = yaml_service.build_rows(document)
     warnings: list[str] = []
 
-    enricher = build_enricher(settings) if use_ai_enrichment else None
+    ai_config = ai_settings.get_ai_config()
+    enricher = build_enricher(ai_config) if use_ai_enrichment else None
     if use_ai_enrichment and enricher is None:
         warnings.append(
             "AI enrichment requested but no provider key is configured; deterministic fallback used"

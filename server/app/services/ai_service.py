@@ -127,7 +127,16 @@ class ClaudeEnricher:
 
 
 def build_enricher(settings: Settings) -> AIEnricher | None:
+    """Construit l'enrichisseur IA selon le fournisseur configuré.
+
+    Accepte `app.config.Settings` comme `app.services.ai_settings.AiConfig`
+    (mêmes noms d'attributs). Le mode « manuel » ne dispose d'aucun client
+    distant : aucun enrichissement n'est alors effectué.
+    """
     provider = (settings.ai_provider or "").strip().lower()
+    if provider == "manual":
+        logger.info("Manual AI mode: deterministic fallback used")
+        return None
     if provider == "deepseek" and settings.deepseek_api_key.strip():
         return DeepSeekEnricher(
             settings.deepseek_api_key.strip(), settings.deepseek_model

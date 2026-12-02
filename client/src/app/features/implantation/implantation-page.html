@@ -1,7 +1,13 @@
     @if (!plan()) {
       <app-loading message="Chargement du plan…" />
     } @else {
-      <div class="editor">
+      <div
+        class="editor"
+        [class.left-collapsed]="leftCollapsed()"
+        [class.right-collapsed]="rightCollapsed()"
+        [style.--left-w]="leftWidth() + 'px'"
+        [style.--right-w]="rightWidth() + 'px'"
+      >
         <aside class="pane left">
           <div class="pane-head">
             <h2>Catalogue</h2>
@@ -16,35 +22,137 @@
               (input)="elementSearch.set(readValue($event))"
             />
           </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">
+            <mat-label>Catégorie</mat-label>
+            <mat-select
+              [value]="elementCategorie()"
+              (selectionChange)="elementCategorie.set($event.value)"
+            >
+              <mat-option value="">Toutes les catégories</mat-option>
+              @for (categorie of categories(); track categorie) {
+                <mat-option [value]="categorie">{{ categorie }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
           <p class="text-hint">
-            Glissez un élément sur le plan, ou cliquez pour l'armer puis cliquez sur le plan.
+            Cliquez pour sélectionner un élément, glissez-le sur le plan ou utilisez
+            « Placer au centre » après sélection.
           </p>
+          <div class="ai-selection">
+            <span class="ai-selection-label">
+              Placement IA : {{ aiAllowedCount() }} élément(s) autorisé(s)
+            </span>
+            <span class="ai-selection-actions">
+              <button mat-button type="button" (click)="setAiAllowedForVisible(true)">
+                Tout cocher
+              </button>
+              <button mat-button type="button" (click)="setAiAllowedForVisible(false)">
+                Tout décocher
+              </button>
+            </span>
+          </div>
           <div class="element-list">
             @for (element of filteredElements(); track element.id) {
-              <button
-                type="button"
-                class="element-item"
-                [class.armed]="armedElementId() === element.id"
+              <div
+                class="element-row"
                 draggable="true"
                 (dragstart)="onElementDragStart($event, element)"
-                (click)="armElement(element)"
               >
-                <span class="support">{{ element.code_support || '•' }}</span>
-                <span class="texts">
-                  <strong>{{ element.code_element }}</strong>
-                  <small>{{ element.titre }}</small>
-                </span>
-                <mat-icon>{{ armedElementId() === element.id ? 'my_location' : 'drag_indicator' }}</mat-icon>
-              </button>
+                <mat-checkbox
+                  [checked]="isAiAllowed(element)"
+                  (change)="toggleAiAllowed(element.id, $event.checked)"
+                  (click)="$event.stopPropagation()"
+                  matTooltip="Autoriser ou non le placement de cet élément par l'IA"
+                ></mat-checkbox>
+                <button
+                  type="button"
+                  class="element-item"
+                  [class.armed]="armedElementId() === element.id"
+                  [class.selected]="selectedElementId() === element.id"
+                  [class.ai-denied]="!isAiAllowed(element)"
+                  (click)="selectElement(element)"
+                >
+                  <span class="support">{{ element.code_support || '•' }}</span>
+                  <span class="texts">
+                    <strong>{{ element.code_element }}</strong>
+                    <small>{{ element.titre }}</small>
+                    <small class="categorie">{{ element.categorie }}</small>
+                  </span>
+                  <mat-icon>{{ armedElementId() === element.id ? 'my_location' : 'drag_indicator' }}</mat-icon>
+                </button>
+              </div>
+            } @empty {
+              <p class="text-hint">Aucun élément pour cette catégorie.</p>
             }
           </div>
+          @if (selectedElement(); as element) {
+            <div class="element-details">
+              <div class="details-head">
+                <strong>{{ element.code_element }}</strong>
+                <button
+                  mat-icon-button
+                  matTooltip="Fermer la sélection"
+                  (click)="clearElementSelection()"
+                >
+                  <mat-icon>close</mat-icon>
+                </button>
+              </div>
+              <p class="details-titre">{{ element.titre }}</p>
+              <dl>
+                <dt>Catégorie</dt>
+                <dd>{{ element.categorie }}</dd>
+                <dt>Support</dt>
+                <dd>{{ element.code_support || '—' }}</dd>
+                <dt>Mode de pose</dt>
+                <dd>{{ element.mode_pose || '—' }}</dd>
+                <dt>Environnement</dt>
+                <dd>{{ element.environnement || '—' }}</dd>
+                <dt>Hauteur PMR</dt>
+                <dd>{{ element.hauteur_pose_pmr_mm ?? '—' }} mm</dd>
+                <dt>Prix réf. HT</dt>
+                <dd>{{ element.prix_unitaire_ref_ht ?? '—' }}</dd>
+              </dl>
+              <button mat-flat-button color="primary" (click)="placeSelectedElement()">
+                <mat-icon>add_location_alt</mat-icon>
+                Placer au centre du plan
+              </button>
+            </div>
+          }
         </aside>
+
+        <div
+          class="splitter splitter--left"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Redimensionner le catalogue"
+          (pointerdown)="startResize('left', $event)"
+          (pointermove)="onResizeMove($event)"
+          (pointerup)="endResize($event)"
+        ></div>
 
         <section class="pane center">
           <div class="viewer-toolbar">
             <div class="plan-meta">
               <strong>{{ plan()?.code_plan }}</strong>
               <span>{{ plan()?.niveau }} — {{ plan()?.intitule }}</span>
+            </div>
+            <div class="pane-toggles">
+              <button
+                mat-icon-button
+                [matTooltip]="leftCollapsed() ? 'Afficher le catalogue' : 'Masquer le catalogue'"
+                aria-label="Afficher ou masquer le catalogue"
+                (click)="toggleLeft()"
+              >
+                <mat-icon>{{ leftCollapsed() ? 'chevron_right' : 'chevron_left' }}</mat-icon>
+              </button>
+              <button
+                mat-icon-button
+                [matTooltip]="rightCollapsed() ? 'Afficher le panneau implantation' : 'Masquer le panneau implantation'"
+                aria-label="Afficher ou masquer le panneau d'implantation"
+                (click)="toggleRight()"
+              >
+                <mat-icon>{{ rightCollapsed() ? 'chevron_left' : 'chevron_right' }}</mat-icon>
+              </button>
             </div>
             <div class="zoom">
               <button mat-icon-button matTooltip="Zoom -" (click)="zoomBy(0.8)">
@@ -70,12 +178,23 @@
               <button
                 mat-flat-button
                 color="primary"
-                [disabled]="aiGenerating()"
-                matTooltip="Positionner les éléments du catalogue sur le plan via DeepSeek"
+                [disabled]="aiGenerating() || (aiAllowedCount() === 0 && !isManualAi())"
+                [matTooltip]="
+                  isManualAi()
+                    ? 'Copier le prompt dans le presse-papier pour l''utiliser dans DeepSeek ou Claude'
+                    : aiAllowedCount() === 0
+                      ? 'Cochez au moins un élément du catalogue pour lancer le positionnement IA'
+                      : 'Positionner sur le plan les éléments cochés du catalogue via ' +
+                        aiProviderLabel()
+                "
                 (click)="generateAi()"
               >
                 <mat-icon>auto_awesome</mat-icon>
-                {{ aiGenerating() ? 'Positionnement IA…' : 'Positionnement IA' }}
+                @if (isManualAi()) {
+                  {{ aiGenerating() ? 'Préparation du prompt…' : 'Copier le prompt' }}
+                } @else {
+                  {{ aiGenerating() ? 'Positionnement IA…' : 'Positionnement IA' }}
+                }
               </button>
             </div>
           </div>
@@ -95,14 +214,14 @@
             <div
               class="layer"
               [style.transform]="transform()"
-              [style.width.px]="planWidth()"
-              [style.height.px]="planHeight()"
+              [style.width.px]="layerWidth()"
+              [style.height.px]="layerHeight()"
             >
               @if (plan()?.url_fichier) {
                 <img
                   [src]="plan()?.url_fichier"
-                  [style.width.px]="planWidth()"
-                  [style.height.px]="planHeight()"
+                  [style.width.px]="layerWidth()"
+                  [style.height.px]="layerHeight()"
                   alt="Plan"
                   draggable="false"
                   (load)="fitToScreen()"
@@ -110,8 +229,8 @@
               }
               <svg
                 class="markers"
-                [attr.width]="planWidth()"
-                [attr.height]="planHeight()"
+                [attr.width]="layerWidth()"
+                [attr.height]="layerHeight()"
                 [attr.viewBox]="'0 0 ' + planWidth() + ' ' + planHeight()"
               >
                 @for (implantation of implantations(); track implantation.id) {
@@ -158,6 +277,16 @@
           </div>
         </section>
 
+        <div
+          class="splitter splitter--right"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Redimensionner le panneau d'implantation"
+          (pointerdown)="startResize('right', $event)"
+          (pointermove)="onResizeMove($event)"
+          (pointerup)="endResize($event)"
+        ></div>
+
         <aside class="pane right">
           <div class="pane-head">
             <h2>Implantation</h2>
@@ -165,6 +294,71 @@
               <span class="badge">{{ sel.code_implantation }}</span>
             }
           </div>
+
+          @if (aiPrompt(); as prompt) {
+            <div class="ai-manual">
+              <div class="list-head">
+                <span>Prompt IA (mode manuel)</span>
+              </div>
+              <p class="text-hint">
+                Copiez ce prompt, collez-le dans DeepSeek ou Claude avec l'image du
+                plan, puis collez la réponse YAML ci-dessous.
+              </p>
+              <pre class="ai-prompt-text">{{ prompt.prompt }}</pre>
+              <button mat-stroked-button type="button" (click)="copyAiPrompt()">
+                <mat-icon>content_copy</mat-icon>
+                Copier le prompt
+              </button>
+              @if (prompt.plan_url) {
+                <a class="ai-plan-link" [href]="prompt.plan_url" target="_blank">
+                  Ouvrir l'image du plan
+                </a>
+              }
+              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ai-yaml-field">
+                <mat-label>Réponse YAML de l'IA</mat-label>
+                <textarea
+                  matInput
+                  rows="8"
+                  [ngModel]="aiManualYaml()"
+                  (ngModelChange)="aiManualYaml.set($event)"
+                ></textarea>
+              </mat-form-field>
+              <button
+                mat-flat-button
+                color="primary"
+                [disabled]="aiApplying() || !aiManualYaml().trim()"
+                (click)="applyManualAi()"
+              >
+                <mat-icon>check</mat-icon>
+                {{ aiApplying() ? 'Application…' : 'Appliquer la réponse' }}
+              </button>
+            </div>
+          }
+
+          @if (aiReport(); as report) {
+            <div class="ai-report">
+              <div class="list-head">
+                <span>Rapport du placement IA</span>
+                <span class="badge">{{ report.created }}</span>
+              </div>
+              @if (report.skipped.length) {
+                <ul class="ai-skipped">
+                  @for (message of report.skipped; track message) {
+                    <li>{{ message }}</li>
+                  }
+                </ul>
+              }
+              <div class="ai-report-actions">
+                <button mat-button type="button" (click)="copyAiYaml()">
+                  <mat-icon>content_copy</mat-icon>
+                  Copier la réponse YAML
+                </button>
+                <button mat-button type="button" (click)="aiReport.set(null)">
+                  Masquer le rapport
+                </button>
+              </div>
+            </div>
+          }
 
           <div class="implantation-list">
             <div class="list-head">
@@ -201,8 +395,7 @@
                     mat-icon-button
                     color="warn"
                     matTooltip="Supprimer cette implantation"
-                    (click)="removeItem(item); $event.stopPropagation()"
-                  >
+                    (click)="removeItem(item); $event.stopPropagation()">
                     <mat-icon>delete</mat-icon>
                   </button>
                 </div>

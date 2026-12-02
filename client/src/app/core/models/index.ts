@@ -3,3 +3,4 @@ export * from './projet.model';
 export * from './plan.model';
 export * from './element.model';
 export * from './implantation.model';
+export * from './ai-settings.model';

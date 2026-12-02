@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import get_db
 from app.routers import elements, exports, implantations, plans, projets
+from app.routers import settings as settings_router
 
 TABLES = ("projets", "plans", "elements_signaletique", "implantations")
 VIEWS = (
@@ -53,7 +54,7 @@ app.mount(
     name="static",
 )
 
-for module in (projets, plans, elements, implantations, exports):
+for module in (projets, plans, elements, implantations, exports, settings_router):
     app.include_router(module.router, prefix="/api")
 
 

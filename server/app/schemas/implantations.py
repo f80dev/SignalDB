@@ -97,6 +97,8 @@ class ImplantationPage(BaseModel):
 class ImplantationAiRequest(BaseModel):
     plan_id: int
     statut: Statut = "BROUILLON"
+    element_ids: list[int] | None = None
+    """Éléments du catalogue autorisés à être positionnés par l'IA (None = tous)."""
 
 
 class ImplantationAiReport(BaseModel):
@@ -104,4 +106,21 @@ class ImplantationAiReport(BaseModel):
     created: int
     skipped: list[str]
     warnings: list[str]
+    yaml: str
+
+
+class ImplantationAiPrompt(BaseModel):
+    """Prompt prêt à être copié dans le presse-papier (mode manuel)."""
+
+    prompt: str
+    plan_url: str | None = None
+    plan_code: str | None = None
+
+
+class ImplantationAiApplyRequest(BaseModel):
+    """Réponse YAML collée manuellement."""
+
+    plan_id: int
+    statut: Statut = "BROUILLON"
+    element_ids: list[int] | None = None
     yaml: str

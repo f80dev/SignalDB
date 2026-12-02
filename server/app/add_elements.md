@@ -28,7 +28,8 @@ un fichier yaml contenant pour chaque élement
 
 - une référence de l'élément,
 - l'objectif de l'élément en terme d'orientation
-- sa position en % par rapport au plan initialement fourni
-- sa hauteur
-- son orientation
+- sa position x en pixels par rapport au bord gauche de l'image
+- sa position y en pixels par rapport au haut de l'image 
+- sa hauteur en mm 
+- son orientation en degré
 - une justification de son emplacement

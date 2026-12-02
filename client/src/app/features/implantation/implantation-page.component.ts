@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -22,11 +23,14 @@ import { ActivatedRoute } from '@angular/router';
 import {
   ElementSignaletique,
   Implantation,
+  ImplantationAiPrompt,
   ImplantationAiReport,
   Plan,
   Statut,
   STATUTS,
 } from '../../core/models';
+import { AiSettingsService } from '../../core/services/ai-settings.service';
+import { ClipboardService } from '../../core/services/clipboard.service';
 import { ElementsService } from '../../core/services/elements.service';
 import { ExportService } from '../../core/services/export.service';
 import { ImplantationsService } from '../../core/services/implantations.service';
@@ -55,6 +59,7 @@ interface Draft {
   imports: [
     FormsModule,
     MatButtonModule,
+    MatCheckboxModule,
     MatIconModule,
     MatFormFieldModule,
     MatInputModule,
@@ -77,6 +82,8 @@ export class ImplantationPageComponent implements AfterViewInit {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly settings = inject(SettingsService);
+  private readonly aiSettings = inject(AiSettingsService);
+  private readonly clipboard = inject(ClipboardService);
 
   private readonly viewport = viewChild.required<ElementRef<HTMLDivElement>>('viewport');
 
@@ -85,34 +92,80 @@ export class ImplantationPageComponent implements AfterViewInit {
   readonly elements = signal<ElementSignaletique[]>([]);
   readonly implantations = signal<Implantation[]>([]);
   readonly elementSearch = signal('');
+  readonly elementCategorie = signal('');
+  readonly categories = signal<string[]>([]);
   readonly armedElementId = signal<number | null>(null);
+  readonly selectedElementId = signal<number | null>(null);
   readonly selectedId = signal<number | null>(null);
   readonly draft = signal<Draft | null>(null);
   readonly saving = signal(false);
   readonly exporting = signal(false);
   readonly aiGenerating = signal(false);
   readonly aiReport = signal<ImplantationAiReport | null>(null);
+  /** Éléments du catalogue autorisés à être positionnés par l'IA. */
+  readonly aiAllowedElementIds = signal<Set<number>>(new Set<number>());
+  /** Fournisseur IA actif (deepseek, claude ou manual). */
+  readonly aiProvider = signal<'deepseek' | 'claude' | 'manual'>('deepseek');
+  /** Prompt prêt à être copié (mode manuel). */
+  readonly aiPrompt = signal<ImplantationAiPrompt | null>(null);
+  /** Réponse YAML collée par l'utilisateur (mode manuel). */
+  readonly aiManualYaml = signal('');
+  readonly aiApplying = signal(false);
+  /** Vrai une fois le plan chargé (clé de stockage de la sélection IA). */
+  private planLoaded = false;
+  /** Vrai une fois le catalogue chargé. */
+  private elementsLoaded = false;
 
   readonly scale = signal(1);
   readonly tx = signal(0);
   readonly ty = signal(0);
 
+  /** Largeur du catalogue (colonne de gauche) en pixels. */
+  readonly leftWidth = signal(280);
+  /** Largeur du panneau d'implantation (colonne de droite) en pixels. */
+  readonly rightWidth = signal(320);
+  readonly leftCollapsed = signal(false);
+  readonly rightCollapsed = signal(false);
+
   private panning = false;
   private panStart = { x: 0, y: 0, tx: 0, ty: 0 };
   private draggedMarkerId: number | null = null;
+  /** Vrai dès que l'utilisateur a zoomé manuellement (évite les réajustements automatiques). */
+  private userAdjusted = false;
+  private resizeState: { side: 'left' | 'right'; startX: number; startWidth: number } | null =
+    null;
+  private resizeObserver?: ResizeObserver;
 
   readonly planWidth = computed(() => Number(this.plan()?.emprise_cad_svg?.width) || 1600);
   readonly planHeight = computed(() => Number(this.plan()?.emprise_cad_svg?.height) || 1200);
-  readonly transform = computed(
-    () => `translate(${this.tx()}px, ${this.ty()}px) scale(${this.scale()})`,
-  );
+  /**
+   * Taille affichée du calque (en pixels écran).
+   *
+   * La couche est dimensionnée à la taille *affichée* du plan et non à sa taille
+   * réelle (par exemple 18898 × 10512 px pour un plan A0 à 300 dpi) : une couche
+   * de cette taille dépasse les limites de rasterisation du navigateur, ce qui
+   * provoke l'apparition/disparition d'éléments de la page (clignotement) à chaque
+   * repaint, par exemple au survol de la souris. Le contenu (image + marqueurs
+   * SVG) est mis à l'échelle via le viewBox du SVG.
+   */
+  readonly layerWidth = computed(() => this.planWidth() * this.scale());
+  readonly layerHeight = computed(() => this.planHeight() * this.scale());
+  readonly transform = computed(() => `translate(${this.tx()}px, ${this.ty()}px)`);
   readonly zoomPercent = computed(() => Math.round(this.scale() * 100));
   readonly selected = computed(() =>
     this.implantations().find((item) => item.id === this.selectedId()) ?? null,
   );
+  readonly selectedElement = computed(
+    () =>
+      this.elements().find((item) => item.id === this.selectedElementId()) ?? null,
+  );
+  readonly aiAllowedCount = computed(() => this.aiAllowedElementIds().size);
   readonly filteredElements = computed(() => {
     const query = this.elementSearch().trim().toLowerCase();
-    const items = this.elements();
+    const categorie = this.elementCategorie();
+    const items = this.elements().filter(
+      (element) => !categorie || element.categorie === categorie,
+    );
     if (!query) {
       return items;
     }
@@ -120,7 +173,8 @@ export class ImplantationPageComponent implements AfterViewInit {
       (element) =>
         element.code_element.toLowerCase().includes(query) ||
         element.titre.toLowerCase().includes(query) ||
-        (element.code_support ?? '').toLowerCase().includes(query),
+        (element.code_support ?? '').toLowerCase().includes(query) ||
+        element.categorie.toLowerCase().includes(query),
     );
   });
 
@@ -128,15 +182,200 @@ export class ImplantationPageComponent implements AfterViewInit {
     const planId = Number(this.route.snapshot.paramMap.get('planId'));
     this.plansService.get(planId).subscribe((plan) => {
       this.plan.set(plan);
+      this.planLoaded = true;
+      this.initAiAllowed();
       this.projetsService.get(plan.projet_id).subscribe((projet) => {
         this.context.select(projet);
       });
       this.loadImplantations();
-      setTimeout(() => this.fitToScreen(), 120);
+      setTimeout(() => {
+        this.fitToScreen();
+        this.observeViewport();
+      }, 120);
     });
     this.elementsService
       .list({ page_size: 200 })
-      .subscribe((page) => this.elements.set(page.items));
+      .subscribe((page) => {
+        this.elements.set(page.items);
+        this.elementsLoaded = true;
+        this.initAiAllowed();
+      });
+    this.loadCategories();
+    this.aiSettings.load().subscribe({
+      next: (settings) => this.aiProvider.set(settings.ai_provider),
+      error: () => undefined,
+    });
+  }
+
+  /* ---------------------------------------------------------------------
+   * Sélection des éléments que l'IA a le droit de placer sur le plan
+   * ------------------------------------------------------------------- */
+
+  private get aiStorageKey(): string {
+    return `implantation.ai-allowed.${this.plan()?.id ?? 0}`;
+  }
+
+  private initAiAllowed(): void {
+    if (!this.planLoaded || !this.elementsLoaded) {
+      return;
+    }
+    const ids = this.elements().map((item) => item.id);
+    const stored = this.readStoredAiAllowed();
+    if (!stored) {
+      this.aiAllowedElementIds.set(new Set(ids));
+      return;
+    }
+    const allowed = stored.filter((id) => ids.includes(id));
+    this.aiAllowedElementIds.set(new Set(allowed));
+  }
+
+  private readStoredAiAllowed(): number[] | null {
+    try {
+      const raw = localStorage.getItem(this.aiStorageKey);
+      if (!raw) {
+        return null;
+      }
+      const parsed: unknown = JSON.parse(raw);
+      return Array.isArray(parsed) ? (parsed as number[]) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private storeAiAllowed(): void {
+    try {
+      localStorage.setItem(
+        this.aiStorageKey,
+        JSON.stringify(Array.from(this.aiAllowedElementIds())),
+      );
+    } catch {
+      // Stockage indisponible : la sélection reste valable pour la session.
+    }
+  }
+
+  isAiAllowed(element: ElementSignaletique): boolean {
+    return this.aiAllowedElementIds().has(element.id);
+  }
+
+  toggleAiAllowed(elementId: number, allowed: boolean): void {
+    const next = new Set(this.aiAllowedElementIds());
+    if (allowed) {
+      next.add(elementId);
+    } else {
+      next.delete(elementId);
+    }
+    this.aiAllowedElementIds.set(next);
+    this.storeAiAllowed();
+  }
+
+  /** Coche ou décoche tous les éléments actuellement visibles dans la liste. */
+  setAiAllowedForVisible(allowed: boolean): void {
+    const next = new Set(this.aiAllowedElementIds());
+    for (const element of this.filteredElements()) {
+      if (allowed) {
+        next.add(element.id);
+      } else {
+        next.delete(element.id);
+      }
+    }
+    this.aiAllowedElementIds.set(next);
+    this.storeAiAllowed();
+  }
+
+  private loadCategories(): void {
+    this.elementsService.categories().subscribe({
+      next: (categories) => this.categories.set(categories),
+      error: () => {
+        const values = Array.from(
+          new Set(this.elements().map((item) => item.categorie).filter(Boolean)),
+        ).sort((a, b) => a.localeCompare(b));
+        this.categories.set(values);
+      },
+    });
+  }
+
+  ngAfterViewInit(): void {
+    this.observeViewport();
+  }
+
+  /** Surveille la taille du viewport pour réajuster le plan quand la largeur varie. */
+  private observeViewport(): void {
+    if (this.resizeObserver || typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    let element: HTMLElement | undefined;
+    try {
+      element = this.viewport()?.nativeElement;
+    } catch {
+      // Le plan n'est pas encore chargé : la vue n'existe pas.
+      return;
+    }
+    if (!element) {
+      return;
+    }
+    this.resizeObserver = new ResizeObserver(() => {
+      if (!this.userAdjusted) {
+        this.fitToScreen();
+      }
+    });
+    this.resizeObserver.observe(element);
+  }
+
+  /* ---------------------------------------------------------------------
+   * Redimensionnement / repli des colonnes latérales
+   * ------------------------------------------------------------------- */
+
+  startResize(side: 'left' | 'right', event: PointerEvent): void {
+    event.preventDefault();
+    this.resizeState = {
+      side,
+      startX: event.clientX,
+      startWidth:
+        side === 'left' ? this.leftWidth() : this.rightWidth(),
+    };
+    (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+  }
+
+  onResizeMove(event: PointerEvent): void {
+    const state = this.resizeState;
+    if (!state) {
+      return;
+    }
+    const delta = event.clientX - state.startX;
+    if (state.side === 'left') {
+      this.leftWidth.set(this.clamp(state.startWidth + delta, 200, 560));
+    } else {
+      this.rightWidth.set(this.clamp(state.startWidth - delta, 240, 640));
+    }
+  }
+
+  endResize(event: PointerEvent): void {
+    if (!this.resizeState) {
+      return;
+    }
+    this.resizeState = null;
+    (event.currentTarget as HTMLElement).releasePointerCapture?.(event.pointerId);
+  }
+
+  toggleLeft(): void {
+    this.leftCollapsed.update((value) => !value);
+    this.refitIfNeeded();
+  }
+
+  toggleRight(): void {
+    this.rightCollapsed.update((value) => !value);
+    this.refitIfNeeded();
+  }
+
+  private refitIfNeeded(): void {
+    if (this.userAdjusted) {
+      return;
+    }
+    requestAnimationFrame(() => this.fitToScreen());
+  }
+
+  private clamp(value: number, min: number, max: number): number {
+    return Math.min(max, Math.max(min, value));
   }
 
   readValue(event: Event): string {
@@ -187,10 +426,26 @@ export class ImplantationPageComponent implements AfterViewInit {
     }
   }
 
-  armElement(element: ElementSignaletique): void {
-    this.armedElementId.set(
-      this.armedElementId() === element.id ? null : element.id,
-    );
+  /** Sélectionne un élément du catalogue (et l'arme pour un placement sur le plan). */
+  selectElement(element: ElementSignaletique): void {
+    const same = this.selectedElementId() === element.id;
+    this.selectedElementId.set(same ? null : element.id);
+    this.armedElementId.set(same ? null : element.id);
+  }
+
+  clearElementSelection(): void {
+    this.selectedElementId.set(null);
+    this.armedElementId.set(null);
+  }
+
+  /** Place l'élément sélectionné au centre du plan visible. */
+  placeSelectedElement(): void {
+    const element = this.selectedElement();
+    if (!element) {
+      return;
+    }
+    const rect = this.viewport().nativeElement.getBoundingClientRect();
+    this.place(element.id, rect.left + rect.width / 2, rect.top + rect.height / 2);
   }
 
   onElementDragStart(event: DragEvent, element: ElementSignaletique): void {
@@ -248,6 +503,7 @@ export class ImplantationPageComponent implements AfterViewInit {
   }
 
   fitToScreen(): void {
+    this.userAdjusted = false;
     const element = this.viewport().nativeElement;
     const width = this.planWidth();
     const height = this.planHeight();
@@ -264,6 +520,7 @@ export class ImplantationPageComponent implements AfterViewInit {
   }
 
   zoomBy(factor: number): void {
+    this.userAdjusted = true;
     const element = this.viewport().nativeElement;
     const cx = element.clientWidth / 2;
     const cy = element.clientHeight / 2;
@@ -272,6 +529,7 @@ export class ImplantationPageComponent implements AfterViewInit {
 
   onWheel(event: WheelEvent): void {
     event.preventDefault();
+    this.userAdjusted = true;
     const rect = this.viewport().nativeElement.getBoundingClientRect();
     const factor = event.deltaY < 0 ? 1.15 : 1 / 1.15;
     this.applyZoom(factor, event.clientX - rect.left, event.clientY - rect.top);
@@ -450,14 +708,48 @@ export class ImplantationPageComponent implements AfterViewInit {
     });
   }
 
+  /** Vrai si le mode manuel (copier/coller) est actif. */
+  isManualAi(): boolean {
+    return this.aiProvider() === 'manual';
+  }
+
+  /** Libellé du fournisseur IA actif (pour les infobulles). */
+  aiProviderLabel(): string {
+    switch (this.aiProvider()) {
+      case 'claude':
+        return 'Claude';
+      case 'manual':
+        return 'copier / coller manuellement';
+      default:
+        return 'DeepSeek';
+    }
+  }
+
   generateAi(): void {
     const plan = this.plan();
     if (!plan || this.aiGenerating()) {
       return;
     }
+    if (this.isManualAi()) {
+      this.copyAiPrompt();
+      return;
+    }
+    const allowedIds = Array.from(this.aiAllowedElementIds());
+    if (allowedIds.length === 0) {
+      this.snackBar.open(
+        'Aucun élément coché : cochez au moins un élément du catalogue pour autoriser le placement IA.',
+        'OK',
+        { duration: 5000 },
+      );
+      return;
+    }
     this.aiGenerating.set(true);
     this.implantationsService
-      .generateAi(plan.projet_id, { plan_id: plan.id, statut: 'BROUILLON' })
+      .generateAi(plan.projet_id, {
+        plan_id: plan.id,
+        statut: 'BROUILLON',
+        element_ids: allowedIds,
+      })
       .subscribe({
         next: (report) => {
           this.aiReport.set(report);
@@ -473,13 +765,99 @@ export class ImplantationPageComponent implements AfterViewInit {
         },
         error: () => {
           this.snackBar.open(
-            'Positionnement IA indisponible (clé DeepSeek absente ou appel en échec)',
+            `Positionnement IA indisponible (clé ${this.aiProviderLabel()} absente ou appel en échec)`,
             'OK',
             { duration: 6000 },
           );
         },
         complete: () => this.aiGenerating.set(false),
       });
+  }
+
+  /** Récupère le prompt côté serveur et le copie dans le presse-papier. */
+  copyAiPrompt(): void {
+    const plan = this.plan();
+    if (!plan || this.aiGenerating()) {
+      return;
+    }
+    this.aiGenerating.set(true);
+    this.implantationsService
+      .aiPrompt(plan.projet_id, {
+        plan_id: plan.id,
+        statut: 'BROUILLON',
+        element_ids: Array.from(this.aiAllowedElementIds()),
+      })
+      .subscribe({
+        next: (prompt) => {
+          this.aiPrompt.set(prompt);
+          this.aiGenerating.set(false);
+          void this.clipboard.copy(prompt.prompt).then((copied) => {
+            this.snackBar.open(
+              copied
+                ? 'Prompt copié dans le presse-papier'
+                : 'Prompt généré : copie-le manuellement',
+              'OK',
+              { duration: 5000 },
+            );
+          });
+        },
+        error: () => {
+          this.aiGenerating.set(false);
+          this.snackBar.open('Génération du prompt impossible', 'OK', { duration: 5000 });
+        },
+      });
+  }
+
+  /** Applique la réponse YAML collée manuellement. */
+  applyManualAi(): void {
+    const plan = this.plan();
+    const yaml = this.aiManualYaml().trim();
+    if (!plan || !yaml || this.aiApplying()) {
+      return;
+    }
+    this.aiApplying.set(true);
+    this.implantationsService
+      .applyAi(plan.projet_id, {
+        plan_id: plan.id,
+        statut: 'BROUILLON',
+        element_ids: Array.from(this.aiAllowedElementIds()),
+        yaml,
+      })
+      .subscribe({
+        next: (report) => {
+          this.aiApplying.set(false);
+          this.aiReport.set(report);
+          this.aiManualYaml.set('');
+          const skipped = report.skipped.length;
+          this.snackBar.open(
+            skipped
+              ? `Réponse IA appliquée : ${report.created} élément(s) positionné(s), ${skipped} ignoré(s)`
+              : `Réponse IA appliquée : ${report.created} élément(s) positionné(s)`,
+            'OK',
+            { duration: 5000 },
+          );
+          this.loadImplantations(report.items[0]?.id);
+        },
+        error: () => {
+          this.aiApplying.set(false);
+          this.snackBar.open('Réponse IA illisible ou incomplète', 'OK', { duration: 5000 });
+        },
+      });
+  }
+
+  /** Copie la réponse YAML brute de l'IA dans le presse-papier. */
+  copyAiYaml(): void {
+    const report = this.aiReport();
+    if (!report?.yaml) {
+      return;
+    }
+    void this.clipboard.copy(report.yaml).then((copied) => {
+      this.snackBar.open(
+        copied ? 'Réponse YAML copiée' : 'Copie impossible',
+        'OK',
+        { duration: 2500 },
+      );
+    });
   }
 
   centerOn(implantation: Implantation): void {
