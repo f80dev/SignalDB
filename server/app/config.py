@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     )
     test_database_url: str | None = None
     storage_dir: str = "../storage"
+    api_base_url: str = "http://localhost:8000"
 
     ai_provider: str = "deepseek"
     deepseek_api_key: str = ""

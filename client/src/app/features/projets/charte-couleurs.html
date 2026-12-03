@@ -1,0 +1,106 @@
+<div class="charte-toolbar">
+  <p class="text-hint">
+    Palette de la charte : un nom, une valeur hexadécimale, des usages et une
+    référence (Pantone, RAL, CMJN). L'ordre définit l'ordre d'affichage.
+  </p>
+  <button mat-stroked-button type="button" (click)="add()">
+    <mat-icon>add</mat-icon>
+    Ajouter une couleur
+  </button>
+</div>
+
+@if (swatches().length > 0) {
+  <div class="swatch-strip">
+    @for (swatch of swatches(); track swatch.nom) {
+      <div class="swatch" [matTooltip]="swatch.nom">
+        <span class="swatch__chip" [style.background-color]="safeHex(swatch.hex)"></span>
+        <span class="swatch__label">{{ swatch.nom || '—' }}</span>
+        <span class="swatch__hex">{{ swatch.hex || '—' }}</span>
+      </div>
+    }
+  </div>
+}
+
+@if (couleurs().controls.length === 0) {
+  <p class="text-hint">Aucune couleur déclarée.</p>
+}
+
+<div class="charte-list">
+  @for (couleur of couleurs().controls; track couleur) {
+    <section class="charte-item">
+      <header class="charte-item__header">
+        <span class="swatch__chip swatch__chip--large" [style.background-color]="safeHex(couleur.controls.hex.value)"></span>
+        <mat-form-field appearance="outline" class="charte-field--grow">
+          <mat-label>Nom *</mat-label>
+          <input matInput [formControl]="couleur.controls.nom" />
+          @if (couleur.controls.nom.invalid && couleur.controls.nom.touched) {
+            <mat-error>Nom requis</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field appearance="outline" class="charte-field--narrow">
+          <mat-label>Couleur</mat-label>
+          <input
+            matInput
+            [formControl]="couleur.controls.hex"
+            placeholder="#1B5EA8"
+            maxlength="7"
+          />
+          @if (!isHexValid(couleur) && couleur.controls.hex.touched) {
+            <mat-error>Format attendu : #RRGGBB</mat-error>
+          }
+        </mat-form-field>
+        <input
+          type="color"
+          class="swatch-input"
+          aria-label="Sélecteur de couleur"
+          [value]="safeHex(couleur.controls.hex.value)"
+          (input)="onHexInput(couleur, $event)"
+        />
+        <mat-form-field appearance="outline" class="charte-field--narrow">
+          <mat-label>Ordre</mat-label>
+          <input matInput type="number" [formControl]="couleur.controls.ordre" />
+        </mat-form-field>
+        <button
+          mat-icon-button
+          type="button"
+          matTooltip="Supprimer la couleur"
+          (click)="remove($index)"
+        >
+          <mat-icon>delete</mat-icon>
+        </button>
+      </header>
+
+      <div class="charte-item__section">
+        <span class="charte-label">Usages</span>
+        <mat-chip-grid #chipGrid aria-label="Usages de la couleur">
+          @for (usage of couleur.controls.usages.value; track usage) {
+            <mat-chip-row
+              [removable]="true"
+              (removed)="removeUsage(couleur, usage)"
+            >
+              {{ usage }}
+              <button matChipRemove>
+                <mat-icon>cancel</mat-icon>
+              </button>
+            </mat-chip-row>
+          }
+        </mat-chip-grid>
+        <input
+          class="charte-chips-input"
+          placeholder="Ajouter un usage (Entrée ou virgule)"
+          [matChipInputFor]="chipGrid"
+          (matChipInputTokenEnd)="addUsage(couleur, $event.value); $event.chipInput?.clear()"
+          (keydown)="onUsageKeydown($event, couleur)"
+        />
+      </div>
+
+      <div class="charte-item__section">
+        <span class="charte-label">Référence (Pantone, RAL, CMJN)</span>
+        <mat-form-field appearance="outline" class="charte-field--grow">
+          <mat-label>Référence</mat-label>
+          <input matInput [formControl]="couleur.controls.reference" />
+        </mat-form-field>
+      </div>
+    </section>
+  }
+</div>

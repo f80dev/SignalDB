@@ -5,3 +5,4 @@ export * from './plan.model';
 export * from './element.model';
 export * from './implantation.model';
 export * from './ai-settings.model';
+export * from './admin.model';

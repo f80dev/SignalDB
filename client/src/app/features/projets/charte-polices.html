@@ -1,0 +1,118 @@
+<div class="charte-toolbar">
+  <p class="text-hint">
+    Déclarez les polices de la charte. Le chemin du fichier est libre (aucun
+    envoi de fichier) : il est utilisé pour la traçabilité documentaire.
+  </p>
+  <button mat-stroked-button type="button" (click)="add()">
+    <mat-icon>add</mat-icon>
+    Ajouter une police
+  </button>
+</div>
+
+@if (polices().controls.length === 0) {
+  <p class="text-hint">Aucune police déclarée.</p>
+}
+
+<div class="charte-list">
+  @for (police of polices().controls; track police) {
+    <section class="charte-item">
+      <header class="charte-item__header">
+        <mat-form-field appearance="outline" class="charte-field--grow">
+          <mat-label>Nom de la police *</mat-label>
+          <input matInput [formControl]="police.controls.nom" />
+          @if (police.controls.nom.invalid && police.controls.nom.touched) {
+            <mat-error>Nom requis</mat-error>
+          }
+        </mat-form-field>
+        <button
+          mat-icon-button
+          type="button"
+          matTooltip="Supprimer la police"
+          (click)="remove($index)"
+        >
+          <mat-icon>delete</mat-icon>
+        </button>
+      </header>
+
+      <div class="charte-item__section">
+        <span class="charte-label">Usages</span>
+        <mat-chip-grid #chipGrid aria-label="Usages de la police">
+          @for (usage of police.controls.usages.value; track usage) {
+            <mat-chip-row
+              [removable]="true"
+              (removed)="removeUsage(police, usage)"
+            >
+              {{ usage }}
+              <button matChipRemove>
+                <mat-icon>cancel</mat-icon>
+              </button>
+            </mat-chip-row>
+          }
+        </mat-chip-grid>
+        <input
+          class="charte-chips-input"
+          placeholder="Ajouter un usage (Entrée ou virgule)"
+          [matChipInputFor]="chipGrid"
+          (matChipInputTokenEnd)="addUsage(police, $event.value); $event.chipInput?.clear()"
+          (keydown)="onUsageKeydown($event, police)"
+        />
+      </div>
+
+      <div class="charte-item__section">
+        <div class="charte-item__header">
+          <span class="charte-label">Fichiers</span>
+          <button mat-button type="button" (click)="addFichier(police)">
+            <mat-icon>add</mat-icon>
+            Ajouter un fichier
+          </button>
+        </div>
+        @for (fichier of police.controls.fichiers.controls; track fichier) {
+          <div class="charte-row">
+            <mat-form-field appearance="outline" class="charte-field--grow">
+              <mat-label>Chemin *</mat-label>
+              <input matInput [formControl]="fichier.controls.chemin" />
+              @if (fichier.controls.chemin.invalid && fichier.controls.chemin.touched) {
+                <mat-error>Chemin requis</mat-error>
+              }
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="charte-field--narrow">
+              <mat-label>Format</mat-label>
+              <mat-select [formControl]="fichier.controls.format">
+                <mat-option value="">—</mat-option>
+                @for (format of formats; track format) {
+                  <mat-option [value]="format">{{ format }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="charte-field--narrow">
+              <mat-label>Poids</mat-label>
+              <input matInput [formControl]="fichier.controls.poids" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="charte-field--narrow">
+              <mat-label>Style</mat-label>
+              <input matInput [formControl]="fichier.controls.style" />
+            </mat-form-field>
+            <button
+              mat-icon-button
+              type="button"
+              matTooltip="Supprimer le fichier"
+              (click)="removeFichier(police, $index)"
+            >
+              <mat-icon>close</mat-icon>
+            </button>
+          </div>
+        }
+      </div>
+
+      <div class="charte-item__section">
+        <span class="charte-label">Aperçu</span>
+        <p class="preview-tile" [style.font-family]="previewFont(police.controls.nom.value)">
+          Signalétique — Chambre 101
+        </p>
+        <p class="text-hint">
+          L'aperçu dépend de la police installée sur le poste de consultation.
+        </p>
+      </div>
+    </section>
+  }
+</div>

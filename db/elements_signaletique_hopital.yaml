@@ -1,0 +1,1000 @@
+# ==============================================================================
+# Inventaire complet et structuré des Bons à Tirer (BAT) — Dossier Drive "12-BAT"
+# Projet : Hôpital Privé du Grand Narbonne (HPGN) — ELSAN
+# Affaire : 788393 | Fabricant : OXY Signalétique | MOE Signalétique : Locomotion
+# ==============================================================================
+
+metadonnees_dossier:
+  dossier_drive: "12-BAT"
+  total_fichiers_dossier: 110
+  repartition_fichiers:
+    pdf: 80
+    tableurs: 15
+    dossiers: 10
+    images: 1
+    autres: 1
+  documents_generaux_et_planning:
+    - "BAT_OXY_GRAND_HOPITAL_DE_NARBONNE_V4.pdf"
+    - "BAT_OXY_GRAND_HOPITAL_DE_NARBONNE_RETOURS MOA.pdf"
+    - "BAT_OXY_GRAND_HOPITAL_DE_NARBONNE-BV.pdf"
+    - "HPGN-SIGN-BAT.pdf"
+    - "HPGN-SIGN-BAT.xlsx"
+    - "PLANNING-HPGN-pose de la signalétique-14-06-21.pdf"
+    - "PLANNING-HPGN-pose de la signalétique- 8 juin.pdf"
+    - "SIGN-Toponymie- ID-LOCO.xlsx"
+
+projet:
+  nom: "Hôpital Privé du Grand Narbonne (HPGN)"
+  objet: "Conception et réalisation de la signalétique - Signalétique du bâtiment"
+  adresse_etablissement: "12, avenue de la Côte des Roses - B.P. 815, 11100 Narbonne"
+  client:
+    groupe: "ELSAN"
+    entite_validation: "SAS Polyclinique Le Languedoc - Direction"
+    code_client: "ELSAN0"
+  reference_affaire: "788393"
+  maitrise_oeuvre_signaletique: "Locomotion"
+  fabricant:
+    nom: "OXY Signalétique"
+    slogan: "MARQUONS LES POSSIBLES"
+    adresse: "518, avenue de Jouques, ZI Les Paluds, 13685 Aubagne Cedex - France"
+    telephone: "+33 4 42 82 07 31"
+    site_web: "www.oxy-signaletique.fr"
+    dessinateur_controleur: "RH"
+    charge_affaires:
+      nom: "Marie-Laure GAZZOTTI"
+      telephone: "06 60 10 33 17"
+      email: "ml.gazzotti@oxy-signaletique.fr"
+
+nuancier_charte_projet:
+  KANDINSKY: "Pantone 7409 C"
+  ALENE: "Pantone 550 C"
+  SERIBU: "Pantone 631 C"
+  FORLANE: "Pantone 4755 C"
+  FLORES: "Pantone 2224 C"
+  SUCHET: "Pantone 7524 C / Pantone 175 C / CH2 0698"
+  URGENCES: "Pantone 180 C"
+  BATIMENT_B: "CMJN 68-53-30-15"
+  BATIMENT_C: "CMJN 1-66-64-0"
+  CHANTS_TOTEMS: "RAL 8012"
+  CHANTS_REPERTOIRE_GENERAL: "RAL 3009"
+  BLANC_CASSE_PLAQUES: "RAL 9010"
+  BLANC_PROFILS_ET_TOLE: "RAL 1015"
+  FILM_NOIR_MAT: "KG8890 Noir profond mat"
+  FILM_BLANC_MAT: "KG8002M Blanc mat"
+  FILM_JAUNE_MOUTARDE: "S5136B Jaune moutarde + lamination V750M"
+
+bons_a_tirer:
+  # ----------------------------------------------------------------------------
+  # SIGNALÉTIQUE EXTÉRIEURE (010 à 016)
+  # ----------------------------------------------------------------------------
+  - numero: "010"
+    categorie: "Signalétique extérieure"
+    code_support: "E"
+    titre: "LETTRES RELIEF AUVENT"
+    fichiers_sources:
+      - "BAT_OXY_GRAND_HOPITAL_DE_NARBONNE_V4.pdf (Page 1)"
+      - "BAT_OXY_GRAND_HOPITAL_DE_NARBONNE-BV.pdf"
+    cartouche:
+      version: 4
+      indice: "00"
+      date: "19/04/2021"
+      type: "BAT"
+    specifications_techniques:
+      support: "Caisson et lettres-relief en tôle TEZ ép. 40/10è pliées soudées thermolaqué face et joues blanc cassé"
+      decoration: "Logo thermolaqué en RAL 1003 (à confirmer), lettres-relief en RAL 9010"
+      dimensions:
+        hauteur_logo_mm: 450
+        hauteur_texte_mm: 270
+        autres_cotes_mm: [150, 360, 450, 480]
+      typographie: "Omnes Semi-Bold"
+      fixation: "Mécanique invisible, sans visserie apparente"
+      localisation: "En hauteur sur auvent (suivant représentation)"
+      quantite: 1
+      couleurs:
+        - "RAL 1003"
+        - "RAL 9010"
+    contenu: "ELSAN - HÔPITAL PRIVÉ DU GRAND NARBONNE / ACCUEIL DE L'HÔPITAL PRIVÉ"
+
+  - numero: "011"
+    categorie: "Signalétique extérieure"
+    code_support: "E"
+    titre: "IDENTIFICATION DES ENTREES (Bâtiment A & Bâtiment C)"
+    fichiers_sources:
+      - "BAT_OXY_GRAND_HOPITAL_DE_NARBONNE_V4.pdf (Pages 2-3)"
+    cartouche:
+      version: 4
+      indice: "00"
+      date: "19/04/2021"
+      type: "BAT"
+    specifications_techniques:
+      support: "Film coulé KG8002M"
+      decoration: "Découpe de lettres"
+      dimensions:
+        hauteur_lettre_batiment_mm: 500
+        hauteur_texte_mm: 65
+        hauteur_pose_mm: 1600
+        largeur_totale_mm: 1170
+      typographie: "Omnes Semi-Bold"
+      fixation: "Adhésif"
+      localisation: "Sur vitre pose extérieure"
+      couleurs:
+        - "KG8002M Blanc mat"
+    declinaisons:
+      - nom: "Bâtiment A"
+        quantite: 2
+        contenu: "BÂTIMENT A — ACCUEIL HÔPITAL PRIVÉ DU GRAND NARBONNE"
+      - nom: "Bâtiment C"
+        quantite: 2
+        contenu: "BÂTIMENT C — SSR SOINS DE SUITE ET DE RÉADAPTATION"
+
+  - numero: "012"
+    categorie: "Signalétique extérieure / Vitrophanie"
+    code_support: "BV"
+    titre: "BANDES DE VIGILANCE"
+    fichiers_sources:
+      - "BAT_OXY_GHDN_012_BANDES_DE_VIGILANCE.pdf"
+      - "BAT_OXY_GRAND_HOPITAL_DE_NARBONNE_V4.pdf (Page 4)"
+    cartouche:
+      version: 4
+      indice: "00"
+      date: "19/04/2021"
+      type: "BAT"
+    specifications_techniques:
+      support: "Ultraclear 8150"
+      decoration: "Impression numérique UV en vitrophanie"
+      dimensions:
+        hauteur_bande_mm: 70
+        hauteurs_pose_sol_mm: [1100, 1600]
+      fixation: "Adhésif"
+      localisation: "Sur vitre à 1100 et 1600 mm hauteur du sol, pose extérieure"
+      quantite: "Suivant détail"
+      couleurs:
+        - "Pantone 7409 C avec blanc de soutien à 300 %"
+        - "Blanc NUM 300 %"
+    contenu: "Motif répétitif ELSAN HÔPITAL PRIVÉ DU GRAND NARBONNE (espacement de 2 glyphes en bordure)"
+
+  - numero: "013"
+    categorie: "Signalétique extérieure"
+    code_support: "E"
+    titre: "LIVRAISONS"
+    fichiers_sources:
+      - "BAT_OXY_GRAND_HOPITAL_DE_NARBONNE_V4.pdf (Page 5)"
+    cartouche:
+      version: 4
+      indice: "00"
+      date: "19/04/2021"
+      type: "BAT"
+    specifications_techniques:
+      support: "Tôle aluminium 40/10ème thermolaqué toutes faces RAL 1015, bords adoucis"
+      decoration:
+        pictogramme: "Impression numérique directe UV découpe à la forme (VCSR201WM1 mat)"
+        texte: "Film adhésif teinté masse semi-découpé (KG8890 Noir profond mat)"
+      dimensions:
+        panneau_mm: "500 x 500"
+        hauteur_logo_mm: 220
+        hauteur_texte_mm: 55
+        hauteur_pose_mm: 1600
+      typographie: "Omnes Semi-Bold"
+      fixation: "Scellement mécanique mural sur mur béton peint"
+      quantite: 2
+      couleurs:
+        - "Quadrichromie CMJN"
+        - "Pantone 7409 C"
+        - "Pantone Black 7 C"
+        - "KG8890 Noir mat"
+        - "RAL 1015"
+    declinaisons:
+      - "Livraisons"
+      - "Livraisons pharmacie"
+
+  - numero: "014"
+    categorie: "Signalétique extérieure"
+    code_support: "E"
+    titre: "IDENTIFICATIONS DES ENTREES URGENCES / DIALYSE / RUE DROITE"
+    fichiers_sources:
+      - "BAT_OXY_GRAND_HOPITAL_DE_NARBONNE_V4.pdf (Pages 6-9)"
+      - "Retours MOA/SPLL-00080721042911330.pdf"
+    cartouche:
+      version: 4
+      indice: "00"
+      date: "19/04/2021"
+      type: "BAT"
+    specifications_techniques:
+      support: "Vinyle blanc VCSR201 WM1 mat"
+      decoration: "Impression numérique directe UV, découpe à la forme"
+      typographie: "Omnes Semi-Bold"
+      fixation: "Adhésif"
+      couleurs:
+        - "Quadrichromie CMJN"
+        - "Pantone 180 C"
+        - "Blanc VCSR201"
+    declinaisons:
+      - nom: "Entrée Urgences"
+        hauteur_logo_mm: 220
+        hauteur_texte_mm: 100
+        localisation: "Vitre à gauche de la porte entrée des urgences (1100 / 1600 mm)"
+        quantite: 1
+        contenu: "URGENCES"
+      - nom: "Urgences Malades Couchés"
+        hauteur_texte_mm: 60
+        largeur_mm: 912
+        localisation: "Vitre à gauche de la porte entrée des urgences malades couchés"
+        quantite: 1
+        contenu: "Urgences — Accès ambulance"
+      - nom: "Centre de Dialyse"
+        hauteur_texte_mm: 60
+        largeur_mm: 904
+        quantite: 1
+        contenu: "Centre de DIALYSE — Unité de Dialyse Médicalisée"
+      - nom: "Rue Droite"
+        statut: "Contenu à définir (Page 9)"
+
+  - numero: "015"
+    categorie: "Signalétique extérieure"
+    code_support: "T"
+    titre: "TOTEMS PIETONS"
+    fichiers_sources:
+      - "015_TOTEMS_PIETONS_v5.pdf"
+      - "015_TOTEMS_PIETONS_V4.pdf"
+      - "015_TOTEMS_PIETONS-Loco.pdf"
+      - "Contenus/015 - T - TOTEMS PIETONS - LOCO.xlsx"
+      - "BAT_OXY_GRAND_HOPITAL_DE_NARBONNE_V4.pdf (Pages 10-12)"
+    cartouche:
+      versions_dossier: [4, 5]
+      date_v4: "19/04/2021"
+      indice: "00"
+      type: "BAT"
+    specifications_techniques:
+      support: "Ossature structure métallique châssis en échelle soudé sur platine d'ancrage 80/10è, traitement anti-corrosion. Panneaux de parement en Dibond 4 mm + traitement du chant couleur RAL 8012. Assemblage sur chant et fixation invisible (visserie inox inviolable uniquement sur chants)"
+      decoration:
+        texte: "Film coulé KG8890 Noir profond mat (découpe complexe)"
+        fleches: "Film coulé S5136B Jaune moutarde + lamination V750M (découpe complexe)"
+        plan_et_logos: "Impression numérique UV sur vinyle blanc mat VCSR201WM1 (format plan : 528 x 653 mm)"
+      dimensions_mm: "2000 x 600 x 60"
+      typographie: "Omnes Semi-Bold"
+      fixation: "Platines et goussets sur cannes d'ancrage, massif béton sous sol fini (Règles NV 65 / DTU P 06-002)"
+      couleurs:
+        - "Quadrichromie CMJN"
+        - "Film jaune S5136B"
+        - "Film noir KG8890M"
+        - "Blanc VCSR201"
+        - "RAL 8012"
+    declinaisons:
+      - ref: "015-01"
+        quantite: 1
+        contenu: "Recto/Verso avec plan de l'hôpital privé, Accueil, Maison des consultations Bât. B, Bât. C SSR, Centre de Dialyse, Centre d'imagerie Narboscan, Urgences, Laboratoire, Dépose minute"
+      - ref: "015-02"
+        quantite: 1
+        contenu: "Urgences, Accueil, Centre de Dialyse (Unité de Dialyse Médicalisée)"
+      - ref: "015-03"
+        quantite: 1
+        contenu: "Accueil, Centre d'imagerie Narboscan, SSR Soins de Suite et Réadaptation Bâtiment C"
+
+  - numero: "016"
+    categorie: "Signalétique extérieure"
+    code_support: "TV"
+    titre: "TOTEMS VEHICULES"
+    fichiers_sources:
+      - "016_TOTEMS_VEHICULES_v5.pdf"
+      - "016_TOTEMS_VEHICULES_V2.pdf"
+      - "016_TOTEMS_VEHICULES-Loco.pdf"
+    cartouche:
+      version: 5
+      indice: "00"
+      date: "24/06/2021"
+      type: "BAT"
+    specifications_techniques:
+      support: "Ossature structure métallique châssis en échelle soudé sur platine d'ancrage 80/10è, traitement anti-corrosion. Panneaux de parement en Dibond blanc ép. 3 mm + traitement du chant couleur RAL 8012. Assemblage sur chant et fixation invisible (visserie inox inviolable sur chants)"
+      decoration:
+        texte: "Film coulé KG8890 Noir profond mat (découpe complexe)"
+        fleches: "Film coulé S5136B Jaune moutarde + lamination V750M (découpe complexe)"
+        logos: "Impression numérique UV sur vinyle blanc mat VCSR201WM1"
+      dimensions_mm: "2300 x 600 x 80"
+      typographie: "Omnes Semi-Bold"
+      fixation: "Platines et goussets sur cannes d'ancrage, massif béton (Règles NV 65 / DTU P 06-002)"
+      quantite_par_fiche: 1
+      couleurs:
+        - "Quadrichromie CMJN"
+        - "Film jaune S5136B"
+        - "Film noir KG8890M"
+        - "Blanc VCSR201"
+        - "RAL 8012"
+    declinaisons:
+      - ref: "13.40"
+        contenu: "Dialyse, Urgences, Sortie"
+      - ref: "13.41"
+        contenu: "Recto/Verso : Livraisons, Sortie"
+      - ref: "13.42"
+        contenu: "Recto/Verso : Dialyse, Urgences, Parking personnel"
+      - ref: "13.44"
+        contenu: "Hôpital Privé du Grand Narbonne, Accueil Bât. A, Centre d'imagerie Narboscan, Maison des consultations Bât. B, Laboratoire d'analyses MEDILAB, SSR Bât. C"
+
+  # ----------------------------------------------------------------------------
+  # RÉPERTOIRES INTÉRIEURS (020 à 022)
+  # ----------------------------------------------------------------------------
+  - numero: "020"
+    categorie: "Répertoires intérieurs"
+    code_support: "RG"
+    titre: "REPERTOIRE GENERAL"
+    fichiers_sources:
+      - "020_REPERTOIRE_GENERAL_v8.pdf"
+      - "020_REPERTOIRES_GENERAL.pdf"
+    cartouche:
+      version: 8
+      indice: "00"
+      date: "08/06/2021"
+      type: "BAT"
+    specifications_techniques:
+      support: "Ossature en aluminium 40x40 ép. 2 mm thermolaquée RAL 3009, face en Dibond blanc 3 mm tranche blanche"
+      decoration: "Impression numérique UV sur vinyle blanc VCSR201 WM1 mat avec lamination AG700"
+      dimensions:
+        panneau_plan_mm: "2600 x 802"
+        hauteur_pose_base_mm: 750
+        hauteur_haut_mm: 1600
+      fixation:
+        decoration: "Adhésif"
+        panneau: "Scellement mécanique mural sans visserie apparente"
+      localisation: "Sur mur (Panneaux P1 et P2)"
+      quantite_par_panneau: 1
+      couleurs:
+        - "Chant peinture RAL 3009"
+        - "Dibond blanc 3 mm"
+        - "Quadrichromie CMJN + nuancier complet des services (Kandinsky P7409C, Alène P550C, Seribu P631C, Forlane P4755C, Flores P2224C, Suchet P7524C, Urgences P180C, Bât B, Bât C)"
+    contenu_repertoire:
+      batiment_A:
+        - "Accueil (0)"
+        - "Accompagnement et Soins Palliatifs (3)"
+        - "Centre d'imagerie - NARBOSCAN (0)"
+        - "Chirurgie Ambulatoire (1)"
+        - "Dialyse (0)"
+        - "Epreuves d'Effort - Echographie de stress (0)"
+        - "Hospitalisation De Jour : Chimiothérapie (0), Médecine (0), PASS'TEMPS (3)"
+        - "Médecine - Cardiologie - Hospitalisation (2)"
+        - "Pôle Chirurgie (2)"
+        - "Pôle Médecine (3)"
+        - "Rétrocession (0)"
+        - "Soins Externes (0)"
+        - "Soins de Support (0)"
+        - "Unité de Surveillance Continue (2)"
+        - "Unité Pré-Opératoire (1)"
+        - "Urgences (0)"
+      batiment_B_maison_des_consultations:
+        - "Consultations (0 à 3)"
+        - "EMSP - Équipe Mobile de Soins Palliatifs (3)"
+        - "HAD - Hospitalisation À Domicile (3)"
+        - "Laboratoire d'analyses MEDILAB (-1)"
+      batiment_C_ssr:
+        - "Balnéothérapie (0)"
+        - "Services Administratifs (2)"
+        - "SSR - Hospitalisation Temps Partiel (0)"
+        - "SSR - Plateaux de Rééducation (0)"
+        - "SSR - Hospitalisation (1)"
+
+  - numero: "021"
+    categorie: "Répertoires intérieurs"
+    code_support: "RL"
+    titre: "REPERTOIRES LOCAUX"
+    fichiers_sources:
+      - "021_REPERTOIRES_LOCAUX_v11.pdf"
+      - "021_REPERTOIRES_LOCAUX_v10-Loco.pdf"
+      - "0-21-SPLL-00080721051817170.pdf"
+      - "BAT_OXY_GRAND_HOPITAL_DE_NARBONNE_V4.pdf (Pages 16-18)"
+    cartouche:
+      versions_dossier: [4, 10, 11]
+      date_v4: "19/04/2021"
+      indice: "00"
+      type: "BAT"
+    specifications_techniques:
+      support:
+        panneau: "Bois chants stratifiés finition chêne clair fil vertical sur ossature bois massif ép. 40 mm"
+        numero_etage: "Bois massif en chêne clair découpe complexe ép. 20 mm"
+        decoration: "Vinyle blanc VCSR201WM1 (mat)"
+      decoration: "Impression numérique UV sur vinyle blanc VCSR201 WM1 mat"
+      dimensions:
+        panneau_mm: "L.650 x H.1100 x ép. 40"
+        hauteur_texte_minuscule_mm: 30
+        hauteur_numero_chene_mm: 150
+      fixation:
+        decoration: "Adhésif"
+        panneau: "Mécanique (caisson bois V1.0, 2 tasseaux bois dur hêtre/chêne, 4 vis FHC M6x16 inox A2, 4 vis béton M6x60)"
+      localisation: "Sur mur"
+      couleurs:
+        - "Quadrichromie CMJN"
+        - "Chêne clair bois avec vernis satiné"
+        - "Pantone Black 7 C"
+        - "Blanc VCSR201"
+    exemples_contenus:
+      - niveau: "Niveau 2"
+        libelles: ["Unité de soins continus", "Hospitalisations chambres 2.XX à 2.XX"]
+      - niveau: "Niveau 3"
+        libelles: ["Hospitalisations chirurgie-médecine", "Hospitalisations soins palliatifs", "Hospitalisations oncologie"]
+
+  - numero: "022"
+    categorie: "Répertoires intérieurs"
+    code_support: "RA"
+    titre: "REPERTOIRES D'ASCENSEURS"
+    fichiers_sources:
+      - "022_REPERTOIRES_D'ASCENSEURS_v4.pdf"
+      - "022_REPERTOIRES_D'ASCENSEURS_v3- Loco.pdf"
+      - "022_REPERTOIRES_D'ASCENSEURS_PHASE2.pdf"
+    cartouche:
+      version: "4 (15/06/2021) et Phase 2 v1 (02/07/2021)"
+      indice: "00"
+      type: "BAT"
+    specifications_techniques:
+      support: "Plaque haute aluminium 15/10e habillée film VCSR201M + V750M ; Partie basse plexi cristal plié chants polis 2x20/10e (espace 10 mm entre alu et plexi) + impression Pop 190"
+      decoration:
+        partie_haute: "Film VCSR201M avec lamination V750M collé sur alu 15/10e"
+        partie_basse: "Impression numérique UV sur matière Pop 190"
+      dimensions:
+        partie_haute_mm: "297 x 110"
+        partie_basse_mm: "297 x 420"
+        espacement_mm: 10
+      fixation: "Adhésif (décoration et panneau)"
+      localisation: "Sur la façade intérieure des cabines d'ascenseur à 1100 mm du sol"
+      couleurs:
+        - "Quadrichromie CMJN"
+        - "Nuancier services (Kandinsky P7409C, Alène P550C, Seribu P631C, Forlane P4755C, Flores P2224C, Suchet P7524C, Urgences P180C, Gris Noir 10%)"
+    declinaisons:
+      - nom: "Ascenseurs Publics 4 et 5 (Bâtiment A)"
+        quantite: 2
+        niveaux: "0 à 3 (inclut Cafétéria L'Escale 0 et Restaurant Place du Marché 0 en Phase 2)"
+      - nom: "Ascenseurs Personnel 7 et 8 (Bâtiment A)"
+        quantite: 2
+        niveaux: "-1 à 3 (inclut Bloc Opératoire 1 et niveau -1 : Chambre mortuaire, Cuisine, Economat, Locaux Syndicaux - CSE, Pharmacie, Stérilisation, Services techniques, Service informatique, Vestiaires)"
+
+  # ----------------------------------------------------------------------------
+  # IDENTIFICATIONS DE SERVICES, ESPACES ET SALLES (030 à 039)
+  # ----------------------------------------------------------------------------
+  - numero: "030"
+    categorie: "Identifications"
+    code_support: "Is"
+    titre: "IDENTIFICATIONS DE SERVICES"
+    fichiers_sources:
+      - "030_IDENTIFICATIONS_DE_SERVICES_v7.pdf"
+      - "030_IDENTIFICATIONS_DE_SERVICES-Loco.pdf"
+      - "Grand Hopital Privé de Narbonne - 030 - IS - Identification de service.pdf"
+    cartouche:
+      version: 7
+      indice: "00"
+      date: "26/05/2021"
+      type: "BAT"
+    specifications_techniques:
+      support_et_decoration: "Découpe numérique complexe sur vinyle VCSR201 M"
+      dimensions_mm: "L.500 x H.1100"
+      typographie: "Omnes Medium"
+      fixation: "Fixation mécanique"
+      localisation: "Sur le mur à 100 mm de la main courante"
+      quantite_exemple: 1
+      couleurs_exemple:
+        - nom: "SUCHET"
+          reference: "CH2 0698"
+    contenu_exemple: "Soins de Suite et de Réadaptation (Balnéothérapie, Plateaux de rééducation 1 & 2, Hospitalisation Temps Partiel)"
+
+  - numero: "032"
+    categorie: "Identifications"
+    code_support: "Ei"
+    titre: "ENSEIGNES INTERIEURES"
+    fichiers_sources:
+      - "BAT_OXY_GRAND_HOPITAL_DE_NARBONNE_V4.pdf (Pages 21-22)"
+    cartouche:
+      version: 4
+      indice: "00"
+      date: "19/04/2021"
+      type: "BAT"
+    variantes:
+      - nom: "Adhésif sur vitre"
+        support: "Vinyle blanc VCSR201 WM1 mat"
+        decoration: "Impression numérique directe UV, découpe à la forme"
+        dimensions:
+          hauteur_picto_mm: 150
+          hauteur_texte_minuscule_mm: 40
+        typographie: "Omnes Semi-Bold"
+        fixation: "Adhésif"
+        localisation: "Porte vitrée gauche, bas du texte à 1300 mm du sol"
+        quantite: 4
+        couleurs: ["Quadrichromie CMJN", "Pantone 7409 C", "Blanc VCSR201"]
+      - nom: "Enseigne bois massif"
+        support: "Pictogramme : Vinyle blanc VCSR201 WM1 mat ; Texte : Lettre relief en bois massif chêne clair H. 150 mm ép. 20 mm"
+        decoration: "Picto impression UV découpe ø 300 mm ; Texte découpe complexe bois massif"
+        dimensions:
+          diametre_picto_mm: 300
+          hauteur_texte_minuscule_mm: 150
+          epaisseur_bois_mm: 20
+        typographie: "Omnes Semi-Bold"
+        fixation: "Picto adhésif, Texte mécanique"
+        localisation: "Au-dessus de la porte vitrée"
+        quantite: 4
+        couleurs: ["Quadrichromie CMJN", "Pantone 7409 C", "Pantone Black 7 C", "Chêne clair bois vernis satiné"]
+
+  - numero: "033"
+    categorie: "Identifications"
+    code_support: "ID"
+    titre: "IDENTIFICATIONS D'ESPACES"
+    fichiers_sources:
+      - "033_IDENTIFICATIONS_D'ESPACES_v3.pdf"
+      - "BAT_OXY_GRAND_HOPITAL_DE_NARBONNE_V4.pdf (Page 23)"
+    cartouche:
+      versions_dossier: [3, 4]
+      date_v4: "19/04/2021"
+      indice: "00"
+      type: "BAT"
+    specifications_techniques:
+      support: "Film coulé KG8890 Noir profond mat ou (suivant la couleur de la porte) Film coulé KG8002M Blanc mat"
+      decoration: "Découpe de lettres"
+      dimensions:
+        hauteur_texte_minuscule_mm: "34 (v3) / 40 (v4)"
+      typographie: "Omnes regular"
+      fixation: "Adhésif"
+      localisation: "Centrer sur la porte à H. 1600 mm du sol"
+      quantite_v4: 46
+      couleurs:
+        - "Film noir KG8890M"
+        - "Film blanc KG8002M"
+
+  - numero: "034"
+    categorie: "Identifications"
+    code_support: "IA"
+    titre: "IDENTIFICATIONS ASCENSEURS / MONTE-CHARGE"
+    fichiers_sources:
+      - "034_IDENTIFICATION_ASCENSEURS_MONTE_CHARGE.pdf"
+      - "BAT_OXY_GRAND_HOPITAL_DE_NARBONNE_V4.pdf (Page 24)"
+    cartouche:
+      version: 4
+      date_v4: "19/04/2021"
+      indice: "00"
+      type: "BAT"
+    specifications_techniques:
+      support: "Vinyle blanc VCSR201 WM1 mat"
+      decoration: "Pictogramme et texte : découpe à la forme (VCSR201WM1 mat)"
+      dimensions:
+        pictogramme_mm: "590 x 590"
+        hauteur_fleche_mm: 180
+
+  - numero: "035"
+    categorie: "Identifications"
+    code_support: "A"
+    titre: "IDENTIFICATION DES ADMISSIONS"
+    fichiers_sources:
+      - "035_IDENTIFICATIONS_DES_ADMISSIONS_v3.pdf"
+      - "035_IDENTIFICATION_DES_ADMISSIONS-loco.pdf"
+      - "BAT_OXY_GRAND_HOPITAL_DE_NARBONNE_V4.pdf (Page 25)"
+    cartouche:
+      versions_dossier: [3, 4]
+      date_v4: "19/04/2021"
+      indice: "00"
+      type: "BAT"
+    specifications_techniques:
+      support: "Film coulé KG8002M"
+      decoration: "Découpe de lettres"
+      dimensions:
+        hauteur_texte_mm: 200
+        hauteur_pose_mm: 1500
+      typographie: "Omnes Medium"
+      fixation: "Adhésif"
+      localisation: "Sur Baie Admissions"
+      quantite: 1
+      couleurs:
+        - "KG8002M Blanc mat"
+
+  - numero: "036"
+    categorie: "Identifications"
+    code_support: "C"
+    titre: "IDENTIFICATION DES CONSULTATIONS"
+    fichiers_sources:
+      - "036_IDENTIFICATION_DES_CONSULTATIONS_v3-LOCO.pdf"
+      - "Contenus/036 - C - Identification des consultations - BOX-LOCO.xlsx"
+      - "BAT_OXY_GRAND_HOPITAL_DE_NARBONNE_V4.pdf (Page 26)"
+    cartouche:
+      version: 3
+      indice: "00"
+      date: "01/06/2021"
+      type: "BAT"
+    specifications_techniques:
+      support: "Vinyle blanc VCSR201 WM1 mat avec lamination V750M"
+      decoration: "Impression numérique UV et découpe complexe"
+      dimensions:
+        hauteur_chiffres_mm: 500
+        cotes_implantation_mm: [500, 900, 1300, 1500]
+      typographie: "Omnes regular"
+      fixation: "Adhésif"
+      quantite_par_fiche: 1
+      couleurs:
+        - "Quadrichromie CMJN"
+        - "FLORES P2224C"
+    exemples_localisations:
+      - "Niveau 3 - 13.47 (chiffre 1)"
+      - "Niveau 3 - 13.48 (chiffre 2)"
+      - "Niveau 3 - 10.1 / 10.2 (Box de soins)"
+
+  - numero: "037"
+    categorie: "Identifications"
+    titre: "IDENTIFICATION DES SALLES D'INTERVENTION"
+    fichiers_sources:
+      - "037_ IDENTIFICATION_DES_SALLES_D_INTERVENTION_v1-Loco.pdf"
+      - "BAT_OXY_GRAND_HOPITAL_DE_NARBONNE_V4.pdf (Page 27)"
+    cartouche:
+      versions_dossier: [1, 4]
+      date_v4: "19/04/2021"
+      indice: "00"
+      type: "BAT"
+    statut_dossier: "Présent dans le dossier 12-BAT (v1-Loco et page 27 du BAT général v4)"
+
+  - numero: "038"
+    categorie: "Identifications"
+    titre: "IDENTIFICATION DES SALLES DE SOINS"
+    fichiers_sources:
+      - "038_IDENTIFICATION_DES_SALLES_DE_SOINS_v2-Loco.pdf"
+      - "BAT_OXY_GRAND_HOPITAL_DE_NARBONNE_V4.pdf (Page 28)"
+    cartouche:
+      versions_dossier: [2, 4]
+      date_v4: "19/04/2021"
+      indice: "00"
+      type: "BAT"
+    statut_dossier: "Présent dans le dossier 12-BAT (v2-Loco et page 28 du BAT général v4)"
+
+  - numero: "039"
+    categorie: "Identifications"
+    code_support: "Ir"
+    titre: "IDENTIFICATION DES SALLES DE REUNIONS"
+    fichiers_sources:
+      - "BAT_OXY_GRAND_HOPITAL_DE_NARBONNE_V4.pdf (Page 29)"
+    cartouche:
+      version: 4
+      date: "19/04/2021"
+      indice: "00"
+      type: "BAT"
+    statut_dossier: "Référencé page 29 du BAT général v4"
+
+  # ----------------------------------------------------------------------------
+  # BALISES DIRECTIONNELLES (040 à 041)
+  # ----------------------------------------------------------------------------
+  - numero: "040"
+    categorie: "Directionnel"
+    code_support: "BD"
+    titre: "BALISES DIRECTIONNELLES"
+    fichiers_sources:
+      - "040_BALISES_DIRECTIONELLES_NIVEAU_RDJ.pdf"
+      - "BD/29juin/040_BALISES_DIRECTIONELLES_NIVEAU_RDJ.pdf"
+      - "040_BALISES_DIRECTIONELLES_NIVEAU_RDC.pdf"
+      - "040_BALISES_DIRECTIONELLES_NIVEAU_1.pdf"
+      - "040_BALISES_DIRECTIONELLES_NIVEAU_2.pdf"
+      - "040_BALISES_DIRECTIONELLES_NIVEAU_3.pdf"
+      - "040_BALISES_DIRECTIONELLES_NIVEAU_3-Loco.pdf"
+      - "BAT_OXY_GRAND_HOPITAL_DE_NARBONNE_V4.pdf (Page 30)"
+    cartouche:
+      version: 4
+      date_v4: "19/04/2021"
+      indice: "00"
+      type: "BAT"
+    specifications_techniques:
+      support: "Panneau lamellé collé chêne ép. 19 mm, couche de fond + 2 couches vernis incolore mat toutes faces, découpe complexe"
+      marquage: "Impression numérique quadri sur vinyle blanc VCSR201 WM1 mat, découpe vectorielle complexe"
+      dimensions_mm: "650 x 650"
+      fixation:
+        panneau: "Mécanique invisible"
+        decoration: "Adhésif"
+      localisation: "Sur mur à 1100 mm du sol"
+    declinaisons_niveaux:
+      - niveau: "RDJ"
+        exemples: "RDJ-13.8 Type 1 (Pharmacie, Economat, Quais de livraison, Services techniques, Cuisine, Locaux syndicaux)"
+      - niveau: "RDC"
+        exemples: "RDC-12.17 Type 1 (Salle d'attente, Sortie, Balnéothérapie, Plateau Gymnastique, HTP, Ergothérapie), RDC-12.30 Type 1 (Bât. C, Accueil principal, Admissions, Cafétéria, Restaurant)"
+      - niveau: "Niveau 1"
+        exemples: "12.130 Type 1 (Chirurgie Ambulatoire Chambres A01 à A12 / B01 à B12)"
+      - niveau: "Niveau 2"
+        exemples: "12.4 Type 3 (Comptabilité, D.I.M., Direction), 12.5 Type 1 (Salle de réunion 3, Sortie), 12.107 Type 1 (Pôle Chirurgie)"
+      - niveau: "Niveau 3"
+        exemples: "12.93 Type 2, 12.94 Type 1 (Pôle Médecine Chambres 311 à 346, Accompagnement et Soins Palliatifs PASS'TEMPS)"
+
+  - numero: "041"
+    categorie: "Directionnel"
+    titre: "BALISES DIRECTIONNELLES SUR POTEAUX"
+    fichiers_sources:
+      - "BAT_OXY_GRAND_HOPITAL_DE_NARBONNE_V4.pdf (Page 31)"
+    cartouche:
+      version: 4
+      indice: "00"
+      date: "19/04/2021"
+      type: "BAT"
+    specifications_techniques:
+      support: "Vinyle blanc VCSR201 WM1 mat"
+      decoration: "Pictogramme et texte : impression numérique directe UV, découpe à la forme"
+      dimensions:
+        hauteur_fleche_mm: 65
+        hauteur_texte_minuscule_mm: 25
+        largeur_bloc_mm: 270
+      typographie: "Omnes Medium"
+      fixation: "Adhésif (en fonction de la surface)"
+      localisation: "Sur poteaux (hauteur 900 à 1300 mm)"
+      couleurs:
+        - "Quadrichromie CMJN"
+        - "Pantone 7409 C"
+        - "Pantone Black 7 C"
+
+  # ----------------------------------------------------------------------------
+  # CHAMBRES, ÉTAGES, MODULABLES ET LOCAUX (050 à 064)
+  # ----------------------------------------------------------------------------
+  - numero: "050"
+    categorie: "Identifications chambres"
+    code_support: "Ch"
+    titre: "PORTES DE CHAMBRES"
+    fichiers_sources:
+      - "050_PORTES_DE_CHAMBRES_v8.pdf"
+      - "050_PORTES_CHAMBRES-loco.pdf"
+      - "BAT_OXY_GRAND_HOPITAL_DE_NARBONNE_V4.pdf (Page 32)"
+    cartouche:
+      versions_dossier: [4, 8]
+      date_v4: "19/04/2021"
+      indice: "00"
+      type: "BAT"
+    specifications_techniques:
+      support: "Vinyle blanc VCSR201 WM1 mat"
+      decoration: "Impression numérique UV et découpe complexe"
+      dimensions:
+        hauteur_mot_chambre_mm: 150
+        hauteur_chiffres_mm: 65
+        pose_sol_mm: "900 / 1300 / 1500 (suivant axe poignée)"
+      typographie: "Omnes regular"
+      fixation: "Adhésif"
+      localisation: "Sur la porte de la chambre"
+      quantite: 158
+      couleurs_par_secteur:
+        - "KANDINSKY"
+        - "ALENE"
+        - "FORLANE"
+        - "SERIBU"
+        - "FLORES"
+        - "SUCHET (Pantone 175 C)"
+
+  - numero: "051"
+    categorie: "Identifications chambres"
+    code_support: "Cg"
+    titre: "PORTES CHAMBRES DE GARDE"
+    fichiers_sources:
+      - "BAT_OXY_GRAND_HOPITAL_DE_NARBONNE_V4.pdf (Page 33)"
+    cartouche:
+      version: 4
+      indice: "00"
+      date: "19/04/2021"
+      type: "BAT"
+    specifications_techniques:
+      support: "Film coulé KG8002M"
+      decoration: "Découpe de lettres"
+      dimensions:
+        hauteur_texte_mm: 25
+      typographie: "Omnes regular"
+      fixation: "Adhésif"
+      localisation: "Sur porte chambre de garde (repère axe de la poignée)"
+      quantite: 4
+      couleurs:
+        - "KG8002M Blanc mat"
+
+  - numero: "052"
+    categorie: "Identifications réglementaires"
+    code_support: "N°"
+    titre: "NUMERO D'ETAGE"
+    fichiers_sources:
+      - "BAT_OXY_GHDN_052_NUMERO_ETAGE.pdf"
+      - "SPLL-00080721040110060.pdf"
+    cartouche:
+      version: 2
+      indice: "00"
+      date: "01/04/2021"
+      type: "BAT"
+    specifications_techniques:
+      support:
+        texte: "Film coulé KG8890 Noir profond mat"
+        chiffre: "Lettre relief en bois massif type chêne clair ép. 20 mm, fil vertical"
+      decoration: "Adhésif coulé + découpe numérique semi-découpé"
+      dimensions:
+        hauteur_film_coule_mm: 160
+        hauteur_chiffre_chene_mm: 450
+        epaisseur_bois_mm: 20
+      fixation:
+        texte: "Adhésif"
+        chiffre: "Mécanique par goujons"
+      localisation: "Sur mur (ex. Niv 0 : 5 exemplaires)"
+      couleurs:
+        - "Bois chêne clair avec vernis satiné"
+        - "KG8890 Noir mat"
+
+  - numero: "053"
+    categorie: "Identifications modulables"
+    code_support: "PM"
+    titre: "IDENTIFICATION MODULABLES"
+    fichiers_sources:
+      - "053_ IDENTIFICATION_MODULABLES_v3.pdf"
+      - "053_ IDENTIFICATION_MODULABLES_v2-Loco.pdf"
+    cartouche:
+      versions_dossier: "v2 (31/05/2021), v3 (07/06/2021), Phase 2 v1 (06/07/2021)"
+      indice: "00"
+      type: "BAT"
+    specifications_techniques:
+      support: "Deux profils laqués blanc RAL 1015 pliés en U en aluminium extrudé ép. 2 mm + plaque PMMA cristal ép. 3 mm à chants fluorescents"
+      decoration: "Impression numérique UV du texte sur support interchangeable"
+      dimensions:
+        plaque_mm: "150 x 100"
+        hauteur_texte_gras_mm: 7.6
+        hauteur_texte_regular_mm: 5.7
+      typographie: "Omnes Semi-Bold & Omnes Medium"
+      fixation: "Mécanique"
+      localisation: "À droite ou à gauche suivant sens d'ouverture de la porte, à 100 mm de l'huisserie et 1500 mm du sol"
+      quantite_phase_1: 64
+    exemples_contenus:
+      - "Valéry FOLCHER - Directeur (N2 / SSR-N2-012)"
+      - "Sophie NOGUES - Directrice Adjointe (N2 / SSR-N2-004)"
+      - "Nathalie VANDEMENSCHBRUGGE - Directrice des Soins (N2 / SSR-N2-003)"
+      - "Pierre BESTUE - Responsable d'Unité de Soins (N1 / CL-N1-025)"
+      - "Accueil IDE (N1 / CL-N1-126 & CL-N1-162)"
+      - "Bureau Contact (N1 / CL-N1-110)"
+      - "Département d'Information Médicale (N2 / SSR-N2-002e)"
+      - "Facturation, RH, Qualité GDR, Assistantes sociales, Diététiciens, Neuropsychologue, Bureaux médicaux et techniques"
+
+  - numero: "055"
+    categorie: "Identifications réglementaires / Techniques"
+    code_support: "LT"
+    titre: "LOCAUX TECHNIQUES"
+    fichiers_sources:
+      - "055_LOCAUX_TECHNIQUES-V7.pdf"
+      - "055_LOCAUX_TECHNIQUES_v6.pdf"
+      - "055-SPLL-00080721051715400.pdf (signé MOA le 17/05/2021)"
+      - "BAT_OXY_GHDN_055_LOCAUX_TECHNIQUES_v3.pdf"
+      - "Contenus/055_BASE_LOCAUX_TECHNIQUES.xlsx"
+    cartouche:
+      versions_dossier: "v3, v5 (validé MOA Agnès Saiz 17/05/2021), v6, v7 (18/05/2021), Phase 2 v2 (13/07/2021)"
+      indice: "00"
+      type: "BAT"
+    specifications_techniques:
+      support: "Plaque en aluminium 20/10e bords adoucis, thermolaqué fond blanc cassé RAL 9010"
+      decoration: "Impression numérique directe UV sur fond thermolaqué RAL 9010"
+      dimensions_mm: "150 x 150"
+      typographie: "Omnes Medium"
+      fixation: "Adhésif double face VHB de 3M sur porte"
+      localisation: "Sur porte (zone 900-1500 mm)"
+      couleurs:
+        - "Quadrichromie CMJN"
+        - "RAL 9010"
+        - "Pantone Black 6 C"
+        - "Pantone 485 C (rouge interdiction)"
+        - "Pantone 012 C (jaune danger/cytotoxique/biodéchets)"
+        - "Blanc 300 %"
+    exemples_contenus_et_quantites:
+      - "Accès interdit (5 ex. - Imagerie RDC)"
+      - "Accès réservé (5 ex. - RDJ)"
+      - "Accès zone propre (1 ex. - RDJ 13.281)"
+      - "Allotissements (2 ex. - Cuisine RDJ)"
+      - "Archives (2 ex.)"
+      - "Arsenal stérile (1 ex. - Bloc opératoire N1)"
+      - "Balnéothérapie (1 ex. - SSR RDC)"
+      - "Biodéchets (1 ex. - RDJ)"
+      - "Chambres froides : générale (3 ex.), fruits & légumes (1 ex.), produits finis (2 ex.), viandes (1 ex.)"
+      - "Containers propres (1 ex.)"
+      - "CVC 1 à CVC 8 (RDJ, N2 toiture terrasse, N4)"
+      - "Cytotoxique (1 ex. - Logistique)"
+      - "D3E (1 ex. - Logistique RDJ)"
+      - "Entretien (1 ex.), Essais DM (1 ex.), Fluides médicaux (1 ex.)"
+      - "Groupes électrogènes (2 ex. - RDJ)"
+      - "Laverie (2 ex.), Linge propre (1 ex.), Local VDI 5 (1 ex.), Matériel stérile (1 ex.), Pharmacie (1 ex.), Préparation (1 ex.)"
+      - "Stockage (54 ex. répartis tous niveaux)"
+
+  - numero: "056"
+    categorie: "Identifications réglementaires / Publics"
+    code_support: "P"
+    titre: "PICTOGRAMMES LOCAUX PUBLIQUES"
+    fichiers_sources:
+      - "056 - PICTOGRAMMES LOCAUX.pdf"
+      - "056_PICTOGRAMMES_LOCAUX_AJOUT_ESCALIERS.pdf"
+      - "SPLL-00080721040110070.pdf"
+    cartouche:
+      version: 1
+      indice: "00"
+      date: "15/03/2021"
+      type: "BAT"
+    specifications_techniques:
+      support: "Film coulé KG8002M Blanc mat (+ Film coulé S5136B Jaune moutarde avec lamination V750M selon picto)"
+      decoration: "Découpe de lettres et pictogrammes, lamination mate du jaune"
+      dimensions:
+        hauteur_picto_mm: 300
+        hauteur_texte_mm: 50
+        hauteur_pose_mm: "900 / 1300 / 1500 (repère axe de la poignée)"
+      typographie: "Omnes regular"
+      fixation: "Adhésif"
+      localisation: "Sur porte stratifiée"
+      couleurs:
+        - "Film blanc KG8002M Blanc mat"
+        - "Film jaune S5136B Jaune moutarde (Pantone 7409 C) + lamination V750M"
+    declinaisons:
+      - "Déshabilloirs 1 à 6 (Droit / Gauche, Bât. A Ambulatoire R+1)"
+      - "Toilettes Mixte + PMR (Droit / Gauche, 13 ex. + 3 ex. tous niveaux)"
+      - "Douches"
+      - "Escaliers (Ajout escaliers : fichiers 01, 02, 03 — RDC, RDC SSR, Bât. A)"
+
+  - numero: "057"
+    categorie: "Identifications personnel"
+    titre: "LOCAUX RESERVES AU PERSONNEL"
+    fichiers_sources:
+      - "057 - LOCAUX_RESERVES_AU_PERSONNEL_v2.pdf"
+      - "057 - LOCAUX_RESERVES_AU_PERSONNEL_v2[3].pdf"
+    cartouche:
+      version: 2
+      indice: "00"
+      date: "03/06/2021"
+      type: "BAT"
+    specifications_techniques:
+      support: "Plaque en aluminium 20/10e bords adoucis, thermolaqué fond blanc cassé RAL 9010"
+      decoration: "Impression numérique directe UV sur fond thermolaqué RAL 9010"
+      dimensions_mm: "150 x 150"
+      typographie: "Omnes Medium"
+      fixation: "Adhésif double face VHB de 3M sur porte"
+      localisation: "Sur porte"
+      quantite: 3
+      couleurs:
+        - "Quadrichromie CMJN"
+        - "Pantone Black 6 C"
+        - "RAL 9010"
+    contenus_representes:
+      - "Détente personnel"
+      - "Douche brancards"
+      - "Accès réservé"
+
+  - numero: "058"
+    categorie: "Identifications sécurité"
+    titre: "IDENTIFICATIONS DES DEFIBRILATEURS"
+    fichiers_sources:
+      - "058 - IDENTIFICATIONS DES DEFIBRILATEURS.pdf"
+    specifications_techniques:
+      support: "Vinyle blanc VCSR201 WM1 mat"
+
+  - numero: "060"
+    categorie: "Identifications accueil"
+    code_support: "i"
+    titre: "ACCUEIL INFORMATIONS"
+    fichiers_sources:
+      - "060 - ACCUEIL INFORMATIONS.pdf"
+    cartouche:
+      version: 4
+      indice: "00"
+      date: "19/04/2021"
+      page_dossier_general: 38
+      type: "BAT"
+    specifications_techniques:
+      support: "Film coulé KG8890 Noir profond mat"
+      decoration: "Découpe de lettres et pictogrammes"
+      dimensions:
+        hauteur_picto_mm: 340
+        hauteur_texte_mm: 60
+        deport_mm: 200
+      typographie: "Omnes regular"
+      fixation: "Adhésif"
+      localisation: "À droite de l'entrée sur le mur"
+      quantite: 6
+      couleurs:
+        - "Film noir KG8890M"
+    contenus_representes:
+      - "Accueil Urgences"
+      - "Accueil 2"
+      - "Accueil reconvocations"
+      - "Accueil SSR (Soins de Suite et de Réadaptation)"
+
+  - numero: "061"
+    categorie: "Identifications sécurité / Personnel"
+    titre: "ACCES RESERVE"
+    fichiers_sources:
+      - "061_ACCES_RESERVE_v2.pdf"
+    cartouche:
+      version: 2
+      type: "BAT"
+    statut_dossier: "Présent dans le dossier 12-BAT (v2)"
+
+  - numero: "064"
+    categorie: "Identifications circulation intérieure"
+    titre: "PLAQUES DE RUE - RUE DROITE"
+    fichiers_sources:
+      - "064_PLAQUES_DE_RUE_RUE_DROITE_v1.pdf"
+    cartouche:
+      version: 1
+      type: "BAT"
+    specifications_techniques:
+      finition_validee_moa: "Fond blanc RAL 9010"
+      quantite_validee_moa: 4

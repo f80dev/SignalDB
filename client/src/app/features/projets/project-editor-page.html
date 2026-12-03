@@ -1,0 +1,112 @@
+<div class="editor-page">
+  <header class="editor-header">
+    <button mat-icon-button type="button" matTooltip="Retour à la liste" (click)="back()">
+      <mat-icon>arrow_back</mat-icon>
+    </button>
+    <div class="editor-header__titles">
+      <h1 class="editor-header__title">{{ titre }}</h1>
+      <span class="badge">{{ isCreation ? 'Création' : 'Édition' }}</span>
+    </div>
+    <div class="editor-header__actions">
+      <button
+        mat-flat-button
+        type="button"
+        [disabled]="saving()"
+        (click)="save()"
+      >
+        <mat-icon>save</mat-icon>
+        {{ isCreation ? 'Créer' : 'Enregistrer' }}
+      </button>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <div class="editor-body">
+      <app-loading />
+    </div>
+  } @else {
+    <div class="editor-body">
+      <form [formGroup]="form" class="editor-form" (submit)="$event.preventDefault()">
+      <mat-tab-group class="editor-tabs" animationDuration="0ms">
+        <mat-tab label="Identité">
+          <div class="editor-tab">
+            <div class="editor-grid">
+              <mat-form-field appearance="outline">
+                <mat-label>Référence affaire *</mat-label>
+                <input matInput formControlName="reference_affaire" />
+                @if (
+                  form.controls.reference_affaire.invalid &&
+                  form.controls.reference_affaire.touched
+                ) {
+                  <mat-error>Référence requise</mat-error>
+                }
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>Nom *</mat-label>
+                <input matInput formControlName="nom" />
+                @if (form.controls.nom.invalid && form.controls.nom.touched) {
+                  <mat-error>Nom requis</mat-error>
+                }
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="editor-grid--full">
+                <mat-label>Objet</mat-label>
+                <input matInput formControlName="objet" />
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="editor-grid--full">
+                <mat-label>Adresse</mat-label>
+                <input matInput formControlName="adresse" />
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>Client / groupe</mat-label>
+                <input matInput formControlName="client_groupe" />
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>Entité client</mat-label>
+                <input matInput formControlName="client_entite" />
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="editor-grid--full">
+                <mat-label>Maîtrise d'œuvre</mat-label>
+                <input matInput formControlName="maitrise_oeuvre" />
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="editor-grid--full">
+                <mat-label>Type de bâtiment</mat-label>
+                <mat-select formControlName="type_batiment">
+                  <mat-option [value]="null">— Non précisé —</mat-option>
+                  @for (type of typeBatiments; track type.code) {
+                    <mat-option [value]="type.code">{{ type.label }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+            </div>
+          </div>
+        </mat-tab>
+
+        <mat-tab label="Polices">
+          <div class="editor-tab">
+            <app-charte-polices [polices]="polices" />
+          </div>
+        </mat-tab>
+
+        <mat-tab label="Palette">
+          <div class="editor-tab">
+            <app-charte-couleurs [couleurs]="couleurs" />
+          </div>
+        </mat-tab>
+
+        <mat-tab label="Pictogrammes">
+          <div class="editor-tab">
+            <app-charte-pictogrammes [pictogrammes]="pictogrammes" />
+          </div>
+        </mat-tab>
+      </mat-tab-group>
+      </form>
+    </div>
+  }
+</div>

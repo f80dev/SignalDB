@@ -1,0 +1,122 @@
+    <app-page-header
+      title="Administration"
+      subtitle="Sauvegarde, restauration et accès à la base de données"
+    />
+
+    @if (loading()) {
+      <p class="text-hint">Chargement des informations de la base…</p>
+    } @else if (info(); as database) {
+      <section class="admin-panel">
+        <div class="admin-label">
+          <mat-icon>storage</mat-icon>
+          <div>
+            <strong>Chemin d'accès à la base de données</strong>
+            <small>URL de connexion et points d'accès HTTP de l'API.</small>
+          </div>
+        </div>
+
+        <div class="admin-fields">
+          <div class="admin-field">
+            <span class="admin-field__label">Base (URL de connexion)</span>
+            <div class="admin-field__value">
+              <code>{{ database.url }}</code>
+              <button mat-icon-button (click)="copy(database.url)" aria-label="Copier l'URL">
+                <mat-icon>content_copy</mat-icon>
+              </button>
+            </div>
+          </div>
+
+          <div class="admin-field">
+            <span class="admin-field__label">API HTTP</span>
+            <div class="admin-field__value">
+              <code>{{ database.api_base_url }}</code>
+              <button mat-icon-button (click)="copy(database.api_base_url)" aria-label="Copier l'URL">
+                <mat-icon>content_copy</mat-icon>
+              </button>
+            </div>
+          </div>
+
+          <div class="admin-field">
+            <span class="admin-field__label">État de la base (health check)</span>
+            <div class="admin-field__value">
+              <code>{{ database.health_url }}</code>
+              <button mat-icon-button (click)="copy(database.health_url)" aria-label="Copier l'URL">
+                <mat-icon>content_copy</mat-icon>
+              </button>
+            </div>
+          </div>
+
+          <div class="admin-field">
+            <span class="admin-field__label">Backup (archive ZIP)</span>
+            <div class="admin-field__value">
+              <code>{{ database.backup_url }}</code>
+              <button mat-icon-button (click)="copy(database.backup_url)" aria-label="Copier l'URL">
+                <mat-icon>content_copy</mat-icon>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="admin-tables">
+          @for (table of database.tables | keyvalue; track table.key) {
+            <span class="admin-table">
+              {{ table.key }}
+              <strong>{{ table.value }}</strong>
+            </span>
+          }
+        </div>
+      </section>
+
+      <section class="admin-panel">
+        <div class="admin-label">
+          <mat-icon>backup</mat-icon>
+          <div>
+            <strong>Backup de la base</strong>
+            <small>Génère une archive ZIP contenant toutes les tables et déclenche son téléchargement.</small>
+          </div>
+        </div>
+
+        <div class="admin-actions">
+          <button mat-flat-button color="primary" [disabled]="backingUp()" (click)="backup()">
+            <mat-icon>download</mat-icon>
+            {{ backingUp() ? 'Génération…' : 'Télécharger le backup (ZIP)' }}
+          </button>
+        </div>
+      </section>
+
+      <section class="admin-panel">
+        <div class="admin-label">
+          <mat-icon>restore</mat-icon>
+          <div>
+            <strong>Recharger la base</strong>
+            <small>Restitue le contenu d'une archive ZIP de backup : les données actuelles sont remplacées.</small>
+          </div>
+        </div>
+
+        <div class="admin-actions">
+          <input
+            #restoreInput
+            type="file"
+            accept=".zip,application/zip"
+            hidden
+            (change)="onFileSelected($event)"
+          />
+          <button mat-stroked-button (click)="restoreInput.click()">
+            <mat-icon>folder_open</mat-icon>
+            Choisir une archive ZIP
+          </button>
+          @if (selectedFile(); as file) {
+            <span class="admin-file">{{ file.name }}</span>
+          }
+          <button
+            mat-flat-button
+            color="warn"
+            [disabled]="!selectedFile() || restoring()"
+            (click)="restore()"
+          >
+            <mat-icon>upload</mat-icon>
+            {{ restoring() ? 'Restauration…' : 'Recharger la base' }}
+          </button>
+        </div>
+      </section>
+    }

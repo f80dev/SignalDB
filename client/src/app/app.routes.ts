@@ -52,6 +52,13 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'admin',
+        loadComponent: () =>
+          import('./features/admin/admin-page.component').then(
+            (m) => m.AdminPageComponent,
+          ),
+      },
+      {
         path: 'implantation/:planId',
         loadComponent: () =>
           import('./features/implantation/implantation-page.component').then(

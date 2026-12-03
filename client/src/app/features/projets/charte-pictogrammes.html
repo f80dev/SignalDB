@@ -1,0 +1,108 @@
+<div class="charte-toolbar">
+  <p class="text-hint">
+    Pictogrammes de la charte : chaque représentation est référencée par son
+    chemin. Seules les URL http(s) peuvent être prévisualisées.
+  </p>
+  <button mat-stroked-button type="button" (click)="add()">
+    <mat-icon>add</mat-icon>
+    Ajouter un pictogramme
+  </button>
+</div>
+
+@if (pictogrammes().controls.length === 0) {
+  <p class="text-hint">Aucun pictogramme déclaré.</p>
+}
+
+<div class="charte-list">
+  @for (pictogramme of pictogrammes().controls; track pictogramme) {
+    <section class="charte-item">
+      <header class="charte-item__header">
+        <mat-form-field appearance="outline" class="charte-field--grow">
+          <mat-label>Nom *</mat-label>
+          <input matInput [formControl]="pictogramme.controls.nom" />
+          @if (pictogramme.controls.nom.invalid && pictogramme.controls.nom.touched) {
+            <mat-error>Nom requis</mat-error>
+          }
+        </mat-form-field>
+        <button
+          mat-icon-button
+          type="button"
+          matTooltip="Supprimer le pictogramme"
+          (click)="remove($index)"
+        >
+          <mat-icon>delete</mat-icon>
+        </button>
+      </header>
+
+      <div class="charte-item__section">
+        <mat-form-field appearance="outline" class="charte-field--grow">
+          <mat-label>Description</mat-label>
+          <textarea
+            matInput
+            rows="2"
+            [formControl]="pictogramme.controls.description"
+          ></textarea>
+        </mat-form-field>
+      </div>
+
+      <div class="charte-item__section">
+        <div class="charte-item__header">
+          <span class="charte-label">Représentations</span>
+          <button mat-button type="button" (click)="addRepresentation(pictogramme)">
+            <mat-icon>add</mat-icon>
+            Ajouter une représentation
+          </button>
+        </div>
+        @for (representation of pictogramme.controls.representations.controls; track representation) {
+          <div class="charte-row">
+            @if (isPreviewable(representation.controls.chemin.value)) {
+              <img
+                class="preview-tile preview-tile--image"
+                [src]="representation.controls.chemin.value"
+                [alt]="pictogramme.controls.nom.value"
+              />
+            } @else {
+              <div class="preview-tile" matTooltip="Aperçu impossible : chemin local">
+                <span class="preview-tile__label">{{ formatLabel(representation.controls.format.value) }}</span>
+                <span class="preview-tile__path">{{ representation.controls.chemin.value || '—' }}</span>
+              </div>
+            }
+            <mat-form-field appearance="outline" class="charte-field--grow">
+              <mat-label>Chemin *</mat-label>
+              <input matInput [formControl]="representation.controls.chemin" />
+              @if (representation.controls.chemin.invalid && representation.controls.chemin.touched) {
+                <mat-error>Chemin requis</mat-error>
+              }
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="charte-field--narrow">
+              <mat-label>Format</mat-label>
+              <mat-select [formControl]="representation.controls.format">
+                <mat-option value="">—</mat-option>
+                @for (format of formats; track format) {
+                  <mat-option [value]="format">{{ format }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="charte-field--narrow">
+              <mat-label>Variante</mat-label>
+              <mat-select [formControl]="representation.controls.variante">
+                <mat-option value="">—</mat-option>
+                @for (variante of variantes; track variante) {
+                  <mat-option [value]="variante">{{ variante }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <button
+              mat-icon-button
+              type="button"
+              matTooltip="Supprimer la représentation"
+              (click)="removeRepresentation(pictogramme, $index)"
+            >
+              <mat-icon>close</mat-icon>
+            </button>
+          </div>
+        }
+      </div>
+    </section>
+  }
+</div>

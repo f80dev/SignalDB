@@ -1295,3 +1295,101 @@ app-implantation-page {
   justify-content: flex-end;
   margin-top: 16px;
 }
+
+/* ==========================================================================
+   Administration
+   ========================================================================== */
+
+.admin-panel {
+  background: var(--mat-sys-surface-container-low);
+  border-radius: 14px;
+  padding: 18px;
+  max-width: 760px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.admin-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.admin-label mat-icon {
+  color: var(--mat-sys-primary);
+}
+
+.admin-label div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-label small {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.admin-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin-field__label {
+  font-size: 12px;
+  color: var(--mat-sys-on-surface-variant);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.admin-field__value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-field__value code {
+  flex: 1;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--mat-sys-surface-container-highest);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.admin-tables {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-table {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--mat-sys-surface-container-highest);
+  font-size: 13px;
+}
+
+.admin-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.admin-file {
+  font-size: 13px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
