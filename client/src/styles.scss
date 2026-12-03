@@ -676,11 +676,260 @@ app-catalogue-page {
   .importing {
     margin-bottom: 16px;
   }
+
+  .table-link {
+    color: var(--mat-sys-primary);
+    text-decoration: none;
+  }
+
+  .table-link:hover,
+  .table-link:focus-visible {
+    text-decoration: underline;
+  }
 }
 
-app-element-edit-dialog {
-  .dialog-grid {
-    min-width: min(680px, 82vw);
+/* --- Page d'édition d'un élément de signalétique (catalogue/:id) --- */
+app-element-editor-page {
+  display: block;
+  max-width: 980px;
+}
+
+app-element-editor-page .element-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-bottom: 32px;
+}
+
+app-element-editor-page .visually-hidden {
+  position: absolute;
+  clip-path: inset(50%);
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
+}
+
+app-element-editor-page .element-vision {
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 12px;
+  padding: 16px 20px;
+  background: var(--mat-sys-surface-container-low);
+}
+
+app-element-editor-page .element-vision__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+}
+
+app-element-editor-page .element-vision__head h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font: var(--mat-sys-title-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+app-element-editor-page .element-vision__body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-start;
+  margin-top: 12px;
+}
+
+app-element-editor-page .element-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 132px;
+  min-width: 260px;
+  flex: 1;
+  padding: 16px;
+  border: 1px dashed var(--mat-sys-outline);
+  border-radius: 12px;
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface-variant);
+  cursor: pointer;
+  text-align: center;
+}
+
+app-element-editor-page .element-dropzone:hover,
+app-element-editor-page .element-dropzone:focus-within {
+  border-color: var(--mat-sys-primary);
+  color: var(--mat-sys-on-surface);
+}
+
+app-element-editor-page .element-dropzone.dragging {
+  border-color: var(--mat-sys-primary);
+  background: var(--mat-sys-primary-container);
+}
+
+app-element-editor-page .element-dropzone mat-icon {
+  font-size: 28px;
+  width: 28px;
+  height: 28px;
+}
+
+app-element-editor-page .element-vision__preview {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 260px;
+}
+
+app-element-editor-page .element-vision__preview img {
+  display: block;
+  max-width: 100%;
+  max-height: 160px;
+  border-radius: 8px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  background: var(--mat-sys-surface);
+}
+
+app-element-editor-page .element-vision__preview figcaption {
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+app-element-editor-page .element-vision__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+app-element-editor-page .element-vision__analysis {
+  margin-top: 12px;
+}
+
+app-element-editor-page .element-vision__analysis p {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 4px;
+}
+
+app-element-editor-page .element-vision__fields,
+app-element-editor-page .element-vision__notes {
+  margin: 4px 0;
+  padding-left: 20px;
+  font: var(--mat-sys-body-small);
+}
+
+app-element-editor-page .element-vision__notes {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+app-element-editor-page .element-vision__notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--mat-sys-surface-container-high);
+  font: var(--mat-sys-body-small);
+}
+
+app-element-editor-page .element-vision__notice code {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  font-size: 12px;
+}
+
+app-element-editor-page .element-fieldset {
+  margin: 0;
+  padding: 16px 20px 4px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 12px;
+  background: var(--mat-sys-surface-container-low);
+  min-width: 0;
+}
+
+app-element-editor-page .element-fieldset legend {
+  padding: 0 8px;
+  font: var(--mat-sys-title-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+app-element-editor-page .element-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+app-element-editor-page .element-grid--full {
+  grid-column: span 2;
+}
+
+app-element-editor-page .element-json {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+app-element-editor-page .element-error {
+  grid-column: span 2;
+  margin: -4px 0 8px;
+  color: var(--mat-sys-error);
+  font: var(--mat-sys-body-small);
+}
+
+app-element-editor-page .element-meta {
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 12px;
+  padding: 12px 20px 16px;
+}
+
+app-element-editor-page .element-meta h2 {
+  margin: 0 0 10px;
+  font: var(--mat-sys-title-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+app-element-editor-page .element-meta dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px 20px;
+  margin: 0;
+}
+
+app-element-editor-page .element-meta dt {
+  font: var(--mat-sys-label-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+app-element-editor-page .element-meta dd {
+  margin: 2px 0 0;
+  font: var(--mat-sys-body-medium);
+  word-break: break-word;
+}
+
+app-element-editor-page .element-editor__footer {
+  margin-top: 16px;
+}
+
+@media (max-width: 720px) {
+  app-element-editor-page .element-grid {
+    grid-template-columns: 1fr;
+  }
+
+  app-element-editor-page .element-grid--full,
+  app-element-editor-page .element-error {
+    grid-column: span 1;
   }
 }
 

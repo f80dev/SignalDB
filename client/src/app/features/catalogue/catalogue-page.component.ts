@@ -11,6 +11,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { RouterLink } from '@angular/router';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 import {
   ElementImportReport,
@@ -23,7 +24,6 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { LoadingComponent } from '../../shared/loading.component';
 import { PageHeaderComponent } from '../../shared/page-header.component';
 import { ElementDuplicateDialogComponent } from './element-duplicate-dialog.component';
-import { ElementEditDialogComponent } from './element-edit-dialog.component';
 import { ImportYamlDialogComponent } from './import-yaml-dialog.component';
 
 @Component({
@@ -31,6 +31,7 @@ import { ImportYamlDialogComponent } from './import-yaml-dialog.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReactiveFormsModule,
+    RouterLink,
     MatTableModule,
     MatPaginatorModule,
     MatButtonModule,
@@ -160,22 +161,6 @@ export class CataloguePageComponent {
           },
           complete: () => this.importing.set(false),
           error: () => this.importing.set(false),
-        });
-      });
-  }
-
-  edit(element: ElementSignaletique): void {
-    this.dialog
-      .open(ElementEditDialogComponent, { data: element, width: '760px' })
-      .afterClosed()
-      .subscribe((patch) => {
-        if (!patch) {
-          return;
-        }
-        this.service.update(element.id, patch).subscribe(() => {
-          this.snackBar.open('Élément mis à jour', 'OK', { duration: 3000 });
-          this.load();
-          this.refreshCategories();
         });
       });
   }

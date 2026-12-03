@@ -45,6 +45,20 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'catalogue/nouveau',
+        loadComponent: () =>
+          import('./features/catalogue/element-editor-page.component').then(
+            (m) => m.ElementEditorPageComponent,
+          ),
+      },
+      {
+        path: 'catalogue/:id',
+        loadComponent: () =>
+          import('./features/catalogue/element-editor-page.component').then(
+            (m) => m.ElementEditorPageComponent,
+          ),
+      },
+      {
         path: 'settings',
         loadComponent: () =>
           import('./features/settings/settings-page.component').then(

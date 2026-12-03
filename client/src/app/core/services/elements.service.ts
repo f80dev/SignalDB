@@ -2,12 +2,15 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
+  ElementCreatePayload,
   ElementDuplicatePayload,
   ElementFilters,
+  ElementImageAnalysis,
   ElementImportReport,
   ElementPage,
   ElementSignaletique,
   ElementUpdate,
+  VisionStatus,
 } from '../models';
 
 @Injectable({ providedIn: 'root' })
@@ -27,6 +30,24 @@ export class ElementsService {
 
   categories(): Observable<string[]> {
     return this.http.get<string[]>(`${this.base}/categories`);
+  }
+
+  create(payload: ElementCreatePayload): Observable<ElementSignaletique> {
+    return this.http.post<ElementSignaletique>(this.base, payload);
+  }
+
+  visionStatus(): Observable<VisionStatus> {
+    return this.http.get<VisionStatus>(`${this.base}/vision-status`);
+  }
+
+  /** Envoie une photo d'élément au modèle de vision pour extraction des champs. */
+  analyzeImage(file: File): Observable<ElementImageAnalysis> {
+    const form = new FormData();
+    form.append('file', file);
+    return this.http.post<ElementImageAnalysis>(
+      `${this.base}/analyze-image`,
+      form,
+    );
   }
 
   get(id: number): Observable<ElementSignaletique> {

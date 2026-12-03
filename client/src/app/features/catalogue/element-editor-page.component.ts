@@ -1,0 +1,551 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatDialog } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSelectModule } from '@angular/material/select';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { ActivatedRoute, Router } from '@angular/router';
+import {
+  ElementCreatePayload,
+  ElementImageAnalysis,
+  ElementSignaletique,
+  ElementUpdate,
+  ENVIRONNEMENTS,
+  MODES_POSE,
+} from '../../core/models';
+import { ElementsService } from '../../core/services/elements.service';
+import { ConfirmDialogComponent } from '../../shared/confirm-dialog.component';
+import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { LoadingComponent } from '../../shared/loading.component';
+import { PageHeaderComponent } from '../../shared/page-header.component';
+
+type DimensionsValue = Record<string, unknown> | unknown[] | null;
+
+const ACCEPTED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+
+@Component({
+  selector: 'app-element-editor-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    ReactiveFormsModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatSelectModule,
+    MatCheckboxModule,
+    MatButtonModule,
+    MatIconModule,
+    MatTooltipModule,
+    MatProgressBarModule,
+    PageHeaderComponent,
+    LoadingComponent,
+    EmptyStateComponent,
+  ],
+  templateUrl: './element-editor-page.html',
+})
+export class ElementEditorPageComponent {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly service = inject(ElementsService);
+  private readonly dialog = inject(MatDialog);
+  private readonly snackBar = inject(MatSnackBar);
+  private readonly fb = inject(FormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly environnements = ENVIRONNEMENTS;
+  readonly modes = MODES_POSE;
+  readonly acceptedTypes = ACCEPTED_IMAGE_TYPES.join(',');
+
+  readonly loading = signal(true);
+  readonly saving = signal(false);
+  readonly missing = signal(false);
+  readonly isCreation = signal(false);
+  readonly element = signal<ElementSignaletique | null>(null);
+  readonly dirty = signal(false);
+  readonly dimensionsError = signal<string | null>(null);
+
+  readonly imageFile = signal<File | null>(null);
+  readonly imagePreview = signal<string | null>(null);
+  readonly imageError = signal<string | null>(null);
+  readonly analyzing = signal(false);
+  readonly analysis = signal<ElementImageAnalysis | null>(null);
+  readonly analysisError = signal<string | null>(null);
+  readonly visionConfigured = signal(true);
+  readonly visionProvider = signal<string | null>(null);
+  readonly filledFields = signal<string[]>([]);
+  readonly dragging = signal(false);
+
+  readonly form = this.fb.group({
+    code_element: ['', [Validators.required, Validators.maxLength(60)]],
+    code_support: ['', [Validators.maxLength(30)]],
+    titre: ['', [Validators.required, Validators.maxLength(255)]],
+    categorie: ['', [Validators.required, Validators.maxLength(120)]],
+    environnement: [null as string | null],
+    mode_pose: [null as string | null],
+    nombre_faces: [null as number | null, [Validators.min(1)]],
+    hauteur_pose_pmr_mm: [null as number | null, [Validators.min(0)]],
+    support_materiau: [''],
+    fixation_standard: [''],
+    typographie_standard: ['', [Validators.maxLength(120)]],
+    decoration_standard: [''],
+    dimensions_mm: [''],
+    prix_unitaire_ref_ht: [null as number | null, [Validators.min(0)]],
+    est_modulable: [false],
+  });
+
+  constructor() {
+    this.form.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.dirty.set(true));
+
+    this.route.paramMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((params) => {
+        const raw = params.get('id');
+        if (raw === null) {
+          this.isCreation.set(true);
+          this.element.set(null);
+          this.fillForm(null);
+          this.loading.set(false);
+          this.missing.set(false);
+          return;
+        }
+        this.isCreation.set(false);
+        const id = Number(raw);
+        if (!Number.isFinite(id) || id <= 0) {
+          this.loading.set(false);
+          this.missing.set(true);
+          return;
+        }
+        this.load(id);
+      });
+
+    this.service
+      .visionStatus()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (status) => {
+          this.visionConfigured.set(status.configured);
+          this.visionProvider.set(status.provider);
+        },
+        error: () => this.visionConfigured.set(false),
+      });
+
+    this.destroyRef.onDestroy(() => this.releasePreview());
+  }
+
+  load(id: number): void {
+    this.loading.set(true);
+    this.missing.set(false);
+    this.service.get(id).subscribe({
+      next: (element) => {
+        this.element.set(element);
+        this.fillForm(element);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.element.set(null);
+        this.loading.set(false);
+        this.missing.set(true);
+      },
+    });
+  }
+
+  onFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (file) {
+      this.setImage(file);
+    }
+  }
+
+  onDragOver(event: DragEvent): void {
+    event.preventDefault();
+    this.dragging.set(true);
+  }
+
+  onDragLeave(): void {
+    this.dragging.set(false);
+  }
+
+  onDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.dragging.set(false);
+    const file = event.dataTransfer?.files?.[0];
+    if (file) {
+      this.setImage(file);
+    }
+  }
+
+  setImage(file: File): void {
+    this.imageError.set(null);
+    this.analysisError.set(null);
+    this.analysis.set(null);
+    this.filledFields.set([]);
+
+    if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
+      this.imageError.set(
+        'Format non supporté : utilisez une image PNG, JPEG, WebP ou GIF.',
+      );
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      this.imageError.set('Image trop volumineuse (8 Mo maximum).');
+      return;
+    }
+
+    this.releasePreview();
+    this.imageFile.set(file);
+    this.imagePreview.set(URL.createObjectURL(file));
+  }
+
+  clearImage(): void {
+    this.releasePreview();
+    this.imageFile.set(null);
+    this.analysis.set(null);
+    this.analysisError.set(null);
+    this.imageError.set(null);
+    this.filledFields.set([]);
+  }
+
+  analyzeImage(): void {
+    const file = this.imageFile();
+    if (!file || this.analyzing()) {
+      return;
+    }
+    this.analyzing.set(true);
+    this.analysisError.set(null);
+    this.service.analyzeImage(file).subscribe({
+      next: (analysis) => {
+        this.analyzing.set(false);
+        this.analysis.set(analysis);
+        this.applyAnalysis(analysis);
+      },
+      error: (error: unknown) => {
+        this.analyzing.set(false);
+        const detail = (error as { error?: { detail?: unknown } })?.error?.detail;
+        this.analysisError.set(
+          typeof detail === 'string'
+            ? detail
+            : "L'analyse de l'image a échoué.",
+        );
+      },
+    });
+  }
+
+  save(): void {
+    if (this.saving()) {
+      return;
+    }
+
+    const dimensions = this.parseDimensions();
+    if (dimensions === 'invalid') {
+      this.dimensionsError.set(
+        'Dimensions illisibles : attendu un objet ou un tableau JSON valide.',
+      );
+      this.form.controls.dimensions_mm.markAsTouched();
+      this.focusFirstInvalid();
+      return;
+    }
+    this.dimensionsError.set(null);
+
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      this.focusFirstInvalid();
+      return;
+    }
+
+    if (this.isCreation()) {
+      this.create(dimensions);
+      return;
+    }
+
+    const element = this.element();
+    if (!element) {
+      return;
+    }
+    const patch = this.buildPatch(element, dimensions);
+    if (Object.keys(patch).length === 0) {
+      this.dirty.set(false);
+      this.snackBar.open('Aucune modification à enregistrer', 'OK', {
+        duration: 3000,
+      });
+      return;
+    }
+
+    this.saving.set(true);
+    this.service.update(element.id, patch).subscribe({
+      next: (updated) => {
+        this.saving.set(false);
+        this.element.set(updated);
+        this.fillForm(updated);
+        this.snackBar.open('Élément mis à jour', 'OK', { duration: 3000 });
+      },
+      error: () => this.saving.set(false),
+    });
+  }
+
+  revert(): void {
+    this.fillForm(this.element());
+    this.snackBar.open('Modifications annulées', 'OK', { duration: 3000 });
+  }
+
+  back(): void {
+    if (!this.dirty()) {
+      void this.router.navigate(['/catalogue']);
+      return;
+    }
+    this.dialog
+      .open(ConfirmDialogComponent, {
+        data: {
+          message: 'Des modifications non enregistrées seront perdues. Quitter ?',
+          confirmLabel: 'Quitter',
+        },
+      })
+      .afterClosed()
+      .subscribe((confirmed) => {
+        if (confirmed) {
+          void this.router.navigate(['/catalogue']);
+        }
+      });
+  }
+
+  private create(dimensions: DimensionsValue): void {
+    const raw = this.form.getRawValue();
+    const payload: ElementCreatePayload = {
+      code_element: (raw.code_element ?? '').trim(),
+      titre: (raw.titre ?? '').trim(),
+      categorie: (raw.categorie ?? '').trim(),
+      code_support: this.text(raw.code_support),
+      support_materiau: this.text(raw.support_materiau),
+      fixation_standard: this.text(raw.fixation_standard),
+      typographie_standard: this.text(raw.typographie_standard),
+      decoration_standard: this.text(raw.decoration_standard),
+      environnement: (raw.environnement ?? null) as ElementCreatePayload['environnement'],
+      mode_pose: (raw.mode_pose ?? null) as ElementCreatePayload['mode_pose'],
+      nombre_faces: raw.nombre_faces,
+      hauteur_pose_pmr_mm: raw.hauteur_pose_pmr_mm,
+      prix_unitaire_ref_ht: raw.prix_unitaire_ref_ht,
+      dimensions_mm: dimensions,
+      est_modulable: raw.est_modulable ?? false,
+    };
+
+    this.saving.set(true);
+    this.service.create(payload).subscribe({
+      next: (created) => {
+        this.saving.set(false);
+        this.dirty.set(false);
+        this.snackBar.open(`Élément ${created.code_element} créé`, 'OK', {
+          duration: 3000,
+        });
+        void this.router.navigate(['/catalogue', created.id]);
+      },
+      error: () => this.saving.set(false),
+    });
+  }
+
+  private applyAnalysis(analysis: ElementImageAnalysis): void {
+    const patch: Record<string, unknown> = {};
+    const filled: string[] = [];
+    const setText = (field: string, value: string | null | undefined) => {
+      if (!value) {
+        return;
+      }
+      const control = this.form.get(field);
+      if (!control || control.value) {
+        patch[field] = value;
+        filled.push(field);
+        return;
+      }
+      patch[field] = value;
+      filled.push(field);
+    };
+
+    setText('code_element', analysis.code_element);
+    setText('titre', analysis.titre);
+    setText('categorie', analysis.categorie);
+    setText('code_support', analysis.code_support);
+    setText('support_materiau', analysis.support_materiau);
+    setText('fixation_standard', analysis.fixation_standard);
+    setText('typographie_standard', analysis.typographie_standard);
+    setText('decoration_standard', analysis.decoration_standard);
+
+    if (analysis.environnement) {
+      patch['environnement'] = analysis.environnement;
+      filled.push('environnement');
+    }
+    if (analysis.mode_pose) {
+      patch['mode_pose'] = analysis.mode_pose;
+      filled.push('mode_pose');
+    }
+    if (analysis.nombre_faces !== null) {
+      patch['nombre_faces'] = analysis.nombre_faces;
+      filled.push('nombre_faces');
+    }
+    if (analysis.hauteur_pose_pmr_mm !== null) {
+      patch['hauteur_pose_pmr_mm'] = analysis.hauteur_pose_pmr_mm;
+      filled.push('hauteur_pose_pmr_mm');
+    }
+    if (analysis.dimensions_mm) {
+      patch['dimensions_mm'] = JSON.stringify(analysis.dimensions_mm, null, 2);
+      filled.push('dimensions_mm');
+    }
+    if (analysis.est_modulable !== null) {
+      patch['est_modulable'] = analysis.est_modulable;
+      filled.push('est_modulable');
+    }
+
+    if (Object.keys(patch).length === 0) {
+      this.snackBar.open(
+        "L'analyse n'a extrait aucun champ exploitable",
+        'OK',
+        { duration: 4000 },
+      );
+      return;
+    }
+
+    this.form.patchValue(patch, { emitEvent: false });
+    this.dirty.set(true);
+    this.filledFields.set(filled);
+    this.snackBar.open(
+      `${filled.length} champ(s) pré-remplis depuis l'image`,
+      'OK',
+      { duration: 4000 },
+    );
+  }
+
+  private fillForm(element: ElementSignaletique | null): void {
+    this.form.reset(
+      {
+        code_element: element?.code_element ?? '',
+        code_support: element?.code_support ?? '',
+        titre: element?.titre ?? '',
+        categorie: element?.categorie ?? '',
+        environnement: element?.environnement ?? null,
+        mode_pose: element?.mode_pose ?? null,
+        nombre_faces: element?.nombre_faces ?? 1,
+        hauteur_pose_pmr_mm: element?.hauteur_pose_pmr_mm ?? null,
+        support_materiau: element?.support_materiau ?? '',
+        fixation_standard: element?.fixation_standard ?? '',
+        typographie_standard: element?.typographie_standard ?? '',
+        decoration_standard: element?.decoration_standard ?? '',
+        dimensions_mm: element?.dimensions_mm
+          ? JSON.stringify(element.dimensions_mm, null, 2)
+          : '',
+        prix_unitaire_ref_ht: element?.prix_unitaire_ref_ht ?? null,
+        est_modulable: element?.est_modulable ?? false,
+      },
+      { emitEvent: false },
+    );
+    this.dimensionsError.set(null);
+    this.dirty.set(false);
+  }
+
+  private parseDimensions(): DimensionsValue | 'invalid' {
+    const raw = (this.form.controls.dimensions_mm.value ?? '').trim();
+    if (!raw) {
+      return null;
+    }
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (parsed === null || typeof parsed !== 'object') {
+        return 'invalid';
+      }
+      return parsed as Record<string, unknown> | unknown[];
+    } catch {
+      return 'invalid';
+    }
+  }
+
+  private buildPatch(
+    element: ElementSignaletique,
+    dimensions: DimensionsValue,
+  ): ElementUpdate {
+    const raw = this.form.getRawValue();
+    const patch: ElementUpdate = {};
+    const same = (a: unknown, b: unknown): boolean =>
+      JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+    if (raw.code_element !== element.code_element) {
+      patch.code_element = raw.code_element ?? '';
+    }
+    if (!same(this.text(raw.code_support), element.code_support)) {
+      patch.code_support = this.text(raw.code_support);
+    }
+    if (raw.titre !== element.titre) {
+      patch.titre = raw.titre ?? '';
+    }
+    if (raw.categorie !== element.categorie) {
+      patch.categorie = raw.categorie ?? '';
+    }
+    if (!same(raw.environnement, element.environnement)) {
+      patch.environnement = (raw.environnement ??
+        null) as ElementUpdate['environnement'];
+    }
+    if (!same(raw.mode_pose, element.mode_pose)) {
+      patch.mode_pose = (raw.mode_pose ?? null) as ElementUpdate['mode_pose'];
+    }
+    if (!same(raw.nombre_faces, element.nombre_faces)) {
+      patch.nombre_faces = raw.nombre_faces;
+    }
+    if (!same(raw.hauteur_pose_pmr_mm, element.hauteur_pose_pmr_mm)) {
+      patch.hauteur_pose_pmr_mm = raw.hauteur_pose_pmr_mm;
+    }
+    if (!same(this.text(raw.support_materiau), element.support_materiau)) {
+      patch.support_materiau = this.text(raw.support_materiau);
+    }
+    if (!same(this.text(raw.fixation_standard), element.fixation_standard)) {
+      patch.fixation_standard = this.text(raw.fixation_standard);
+    }
+    if (!same(this.text(raw.typographie_standard), element.typographie_standard)) {
+      patch.typographie_standard = this.text(raw.typographie_standard);
+    }
+    if (!same(this.text(raw.decoration_standard), element.decoration_standard)) {
+      patch.decoration_standard = this.text(raw.decoration_standard);
+    }
+    if (!same(dimensions, element.dimensions_mm)) {
+      patch.dimensions_mm = dimensions;
+    }
+    if (!same(raw.prix_unitaire_ref_ht, element.prix_unitaire_ref_ht)) {
+      patch.prix_unitaire_ref_ht = raw.prix_unitaire_ref_ht;
+    }
+    if ((raw.est_modulable ?? false) !== (element.est_modulable ?? false)) {
+      patch.est_modulable = raw.est_modulable;
+    }
+    return patch;
+  }
+
+  private text(value: string | null): string | null {
+    const trimmed = (value ?? '').trim();
+    return trimmed === '' ? null : trimmed;
+  }
+
+  private releasePreview(): void {
+    const preview = this.imagePreview();
+    if (preview) {
+      URL.revokeObjectURL(preview);
+    }
+    this.imagePreview.set(null);
+  }
+
+  private focusFirstInvalid(): void {
+    const target = document.querySelector<HTMLElement>(
+      '.element-editor input.ng-invalid, .element-editor textarea.ng-invalid, .element-editor mat-select.ng-invalid',
+    );
+    target?.focus();
+  }
+}

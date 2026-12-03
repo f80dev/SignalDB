@@ -71,6 +71,53 @@ export interface ElementUpdate {
   fixation_standard?: string | null;
   environnement?: Environnement | null;
   mode_pose?: ModePose | null;
+  nombre_faces?: number | null;
+  hauteur_pose_pmr_mm?: number | null;
+  est_modulable?: boolean | null;
+  prix_unitaire_ref_ht?: number | null;
+}
+
+export interface ElementImageAnalysis {
+  code_element: string | null;
+  titre: string | null;
+  categorie: string | null;
+  code_support: string | null;
+  support_materiau: string | null;
+  decoration_standard: string | null;
+  typographie_standard: string | null;
+  fixation_standard: string | null;
+  environnement: Environnement | null;
+  mode_pose: ModePose | null;
+  nombre_faces: number | null;
+  hauteur_pose_pmr_mm: number | null;
+  dimensions_mm: Record<string, unknown> | unknown[] | null;
+  est_modulable: boolean | null;
+  champs_deduits: string[];
+  notes: string[];
+  confiance: number | null;
+  provider: string | null;
+  model: string | null;
+}
+
+export interface VisionStatus {
+  configured: boolean;
+  provider: string | null;
+  model: string | null;
+}
+
+export interface ElementCreatePayload {
+  code_element: string;
+  titre: string;
+  categorie: string;
+  code_support?: string | null;
+  support_materiau?: string | null;
+  decoration_standard?: string | null;
+  dimensions_mm?: Record<string, unknown> | unknown[] | null;
+  typographie_standard?: string | null;
+  fixation_standard?: string | null;
+  environnement?: Environnement | null;
+  mode_pose?: ModePose | null;
+  nombre_faces?: number | null;
   hauteur_pose_pmr_mm?: number | null;
   est_modulable?: boolean | null;
   prix_unitaire_ref_ht?: number | null;

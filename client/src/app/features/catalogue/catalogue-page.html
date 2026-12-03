@@ -2,7 +2,11 @@
       title="Catalogue signalétique"
       subtitle="Éléments réutilisables, import YAML et duplication avec variation"
     >
-      <button mat-flat-button (click)="openImport()">
+      <a mat-flat-button [routerLink]="['/catalogue', 'nouveau']">
+        <mat-icon>add</mat-icon>
+        Nouvel élément
+      </a>
+      <button mat-stroked-button (click)="openImport()">
         <mat-icon>upload_file</mat-icon>
         Importer un fichier YAML
       </button>
@@ -79,7 +83,9 @@
           <ng-container matColumnDef="code_element">
             <th mat-header-cell *matHeaderCellDef>Code</th>
             <td mat-cell *matCellDef="let element">
-              <strong>{{ element.code_element }}</strong>
+              <a class="table-link" [routerLink]="['/catalogue', element.id]">
+                <strong>{{ element.code_element }}</strong>
+              </a>
             </td>
           </ng-container>
           <ng-container matColumnDef="titre">
@@ -112,9 +118,14 @@
           <ng-container matColumnDef="actions">
             <th mat-header-cell *matHeaderCellDef class="cell-right">Actions</th>
             <td mat-cell *matCellDef="let element" class="cell-right table-actions">
-              <button mat-icon-button matTooltip="Éditer" (click)="edit(element)">
+              <a
+                mat-icon-button
+                matTooltip="Éditer dans une page dédiée"
+                [routerLink]="['/catalogue', element.id]"
+                [attr.aria-label]="'Éditer l’élément ' + element.code_element"
+              >
                 <mat-icon>edit</mat-icon>
-              </button>
+              </a>
               <button mat-icon-button matTooltip="Dupliquer avec variation" (click)="duplicate(element)">
                 <mat-icon>content_copy</mat-icon>
               </button>

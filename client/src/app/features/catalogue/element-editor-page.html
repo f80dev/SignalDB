@@ -1,0 +1,449 @@
+    <app-page-header
+      [title]="isCreation() ? 'Nouvel élément de signalétique' : 'Élément ' + (element()?.code_element ?? '')"
+      [subtitle]="
+        isCreation()
+          ? 'Importez une photo pour pré-remplir les paramètres, puis complétez la fiche'
+          : (element()?.titre ?? '') + ' — ' + (element()?.categorie ?? '')
+      "
+    >
+      <button mat-button type="button" (click)="back()">
+        <mat-icon>arrow_back</mat-icon>
+        Retour au catalogue
+      </button>
+      @if (!isCreation()) {
+        <button
+          mat-stroked-button
+          type="button"
+          [disabled]="!dirty() || saving()"
+          (click)="revert()"
+        >
+          <mat-icon>undo</mat-icon>
+          Annuler les modifications
+        </button>
+      }
+      <button
+        mat-flat-button
+        type="submit"
+        form="element-editor-form"
+        [disabled]="saving() || loading() || missing()"
+      >
+        <mat-icon>{{ isCreation() ? 'add' : 'save' }}</mat-icon>
+        @if (saving()) {
+          Enregistrement…
+        } @else {
+          {{ isCreation() ? 'Créer l’élément' : 'Enregistrer' }}
+        }
+      </button>
+    </app-page-header>
+
+    @if (loading()) {
+      <app-loading message="Chargement de l’élément…" />
+    } @else if (missing()) {
+      <app-empty-state
+        message="Cet élément n’existe pas ou a été supprimé."
+        icon="search_off"
+      />
+      <div class="element-editor__footer">
+        <button mat-flat-button type="button" (click)="back()">
+          <mat-icon>arrow_back</mat-icon>
+          Retour au catalogue
+        </button>
+      </div>
+    } @else {
+      <form
+        id="element-editor-form"
+        class="element-editor"
+        [formGroup]="form"
+        (ngSubmit)="save()"
+      >
+        <section class="element-vision" aria-labelledby="element-vision-title">
+          <div class="element-vision__head">
+            <h2 id="element-vision-title">
+              <mat-icon aria-hidden="true">photo_camera</mat-icon>
+              Pré-remplir depuis une photo
+            </h2>
+            <span class="text-hint">
+              Photo du panneau, du totem ou d’un extrait de plan : l’IA extrait
+              les paramètres, vous vérifiez avant d’enregistrer.
+            </span>
+          </div>
+
+          @if (!visionConfigured()) {
+            <p class="element-vision__notice" role="status">
+              <mat-icon aria-hidden="true">info</mat-icon>
+              Analyse d’image indisponible : renseignez
+              <code>VISION_PROVIDER</code> et <code>VISION_API_KEY</code> dans
+              <code>server/.env</code>, puis redémarrez l’API.
+            </p>
+          }
+
+          <input
+            #fileInput
+            id="element-image-input"
+            class="visually-hidden"
+            type="file"
+            [attr.accept]="acceptedTypes"
+            aria-describedby="element-image-hint"
+            (change)="onFileSelected($event)"
+          />
+
+          <div class="element-vision__body">
+            <label
+              class="element-dropzone"
+              for="element-image-input"
+              [class.dragging]="dragging()"
+              (dragover)="onDragOver($event)"
+              (dragleave)="onDragLeave()"
+              (drop)="onDrop($event)"
+            >
+              <mat-icon aria-hidden="true">upload_file</mat-icon>
+              <span><strong>Importer une image</strong> ou la déposer ici</span>
+              <small id="element-image-hint">PNG, JPEG, WebP ou GIF — 8 Mo max.</small>
+            </label>
+
+            @if (imagePreview(); as preview) {
+              <figure class="element-vision__preview">
+                <img [src]="preview" [alt]="'Aperçu de l’image importée : ' + (imageFile()?.name ?? '')" />
+                <figcaption>{{ imageFile()?.name }}</figcaption>
+              </figure>
+            }
+          </div>
+
+          @if (imageError(); as error) {
+            <p class="element-error" role="alert">{{ error }}</p>
+          }
+
+          @if (imageFile()) {
+            <div class="element-vision__actions">
+              <button
+                mat-stroked-button
+                type="button"
+                [disabled]="analyzing() || !visionConfigured()"
+                (click)="analyzeImage()"
+              >
+                <mat-icon>{{ analysis() ? 'refresh' : 'auto_awesome' }}</mat-icon>
+                {{ analysis() ? 'Réanalyser l’image' : 'Analyser avec l’IA' }}
+              </button>
+              <button mat-button type="button" (click)="clearImage()">
+                <mat-icon>close</mat-icon>
+                Retirer l’image
+              </button>
+            </div>
+          }
+
+          @if (analyzing()) {
+            <div class="element-vision__analysis" aria-live="polite">
+              <mat-progress-bar mode="indeterminate" />
+              <p class="text-hint">
+                Analyse de l’image en cours
+                @if (visionProvider()) {
+                  ({{ visionProvider() }})…
+                } @else {
+                  …
+                }
+              </p>
+            </div>
+          } @else if (analysisError(); as error) {
+            <p class="element-error" role="alert">{{ error }}</p>
+          } @else if (analysis(); as result) {
+            <div class="element-vision__analysis" aria-live="polite">
+              <p>
+                <strong>{{ filledFields().length }} champ(s) pré-remplis</strong>
+                @if (result.provider) {
+                  <span class="chip">
+                    {{ result.provider }}@if (result.model) { · {{ result.model }} }
+                  </span>
+                }
+                @if (result.confiance !== null) {
+                  <span class="chip">confiance {{ (result.confiance * 100).toFixed(0) }} %</span>
+                }
+              </p>
+
+              @if (filledFields().length > 0) {
+                <ul class="element-vision__fields">
+                  @for (field of filledFields(); track field) {
+                    <li>
+                      <code>{{ field }}</code>
+                      @if (result.champs_deduits.includes(field)) {
+                        <span class="chip chip--offset">déduit</span>
+                      }
+                    </li>
+                  }
+                </ul>
+              }
+
+              @if (result.notes.length > 0) {
+                <ul class="element-vision__notes">
+                  @for (note of result.notes; track note) {
+                    <li>{{ note }}</li>
+                  }
+                </ul>
+              }
+
+              @if (result.champs_deduits.length > 0) {
+                <p class="text-hint">
+                  Les champs marqués « déduit » ont été raisonnés à partir de
+                  l’image : vérifiez-les avant d’enregistrer.
+                </p>
+              }
+            </div>
+          }
+        </section>
+
+        <fieldset class="element-fieldset">
+          <legend>Identification</legend>
+          <div class="element-grid">
+            <mat-form-field appearance="outline">
+              <mat-label>Code élément</mat-label>
+              <input
+                matInput
+                formControlName="code_element"
+                maxlength="60"
+                autocomplete="off"
+                autocapitalize="characters"
+                spellcheck="false"
+                required
+              />
+              <mat-hint>Identifiant unique, 60 caractères max.</mat-hint>
+              @if (
+                form.controls.code_element.invalid &&
+                form.controls.code_element.touched
+              ) {
+                <mat-error>
+                  @if (form.controls.code_element.hasError('required')) {
+                    Le code est obligatoire.
+                  } @else {
+                    Le code ne doit pas dépasser 60 caractères.
+                  }
+                </mat-error>
+              }
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Code support</mat-label>
+              <input
+                matInput
+                formControlName="code_support"
+                maxlength="30"
+                autocomplete="off"
+                autocapitalize="characters"
+                spellcheck="false"
+              />
+              @if (
+                form.controls.code_support.invalid &&
+                form.controls.code_support.touched
+              ) {
+                <mat-error>30 caractères maximum.</mat-error>
+              }
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" class="element-grid--full">
+              <mat-label>Titre</mat-label>
+              <input
+                matInput
+                formControlName="titre"
+                maxlength="255"
+                autocomplete="off"
+                required
+              />
+              @if (form.controls.titre.invalid && form.controls.titre.touched) {
+                <mat-error>
+                  @if (form.controls.titre.hasError('required')) {
+                    Le titre est obligatoire.
+                  } @else {
+                    Le titre ne doit pas dépasser 255 caractères.
+                  }
+                </mat-error>
+              }
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" class="element-grid--full">
+              <mat-label>Catégorie</mat-label>
+              <input
+                matInput
+                formControlName="categorie"
+                maxlength="120"
+                autocomplete="off"
+                required
+              />
+              <mat-hint>Utilisée comme filtre dans le catalogue.</mat-hint>
+              @if (
+                form.controls.categorie.invalid && form.controls.categorie.touched
+              ) {
+                <mat-error>
+                  @if (form.controls.categorie.hasError('required')) {
+                    La catégorie est obligatoire.
+                  } @else {
+                    La catégorie ne doit pas dépasser 120 caractères.
+                  }
+                </mat-error>
+              }
+            </mat-form-field>
+          </div>
+        </fieldset>
+
+        <fieldset class="element-fieldset">
+          <legend>Mise en œuvre</legend>
+          <div class="element-grid">
+            <mat-form-field appearance="outline">
+              <mat-label>Environnement</mat-label>
+              <mat-select formControlName="environnement">
+                <mat-option [value]="null">— Non défini</mat-option>
+                @for (env of environnements; track env) {
+                  <mat-option [value]="env">{{ env }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Mode de pose</mat-label>
+              <mat-select formControlName="mode_pose">
+                <mat-option [value]="null">— Non défini</mat-option>
+                @for (mode of modes; track mode) {
+                  <mat-option [value]="mode">{{ mode }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Nombre de faces</mat-label>
+              <input
+                matInput
+                type="number"
+                min="1"
+                step="1"
+                formControlName="nombre_faces"
+              />
+              @if (
+                form.controls.nombre_faces.invalid &&
+                form.controls.nombre_faces.touched
+              ) {
+                <mat-error>Au moins 1 face.</mat-error>
+              }
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Hauteur de pose PMR (mm)</mat-label>
+              <input
+                matInput
+                type="number"
+                min="0"
+                step="1"
+                formControlName="hauteur_pose_pmr_mm"
+              />
+              @if (
+                form.controls.hauteur_pose_pmr_mm.invalid &&
+                form.controls.hauteur_pose_pmr_mm.touched
+              ) {
+                <mat-error>Valeur positive attendue.</mat-error>
+              }
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" class="element-grid--full">
+              <mat-label>Support / matériau</mat-label>
+              <input matInput formControlName="support_materiau" />
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" class="element-grid--full">
+              <mat-label>Fixation standard</mat-label>
+              <input matInput formControlName="fixation_standard" />
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" class="element-grid--full">
+              <mat-label>Typographie standard</mat-label>
+              <input
+                matInput
+                formControlName="typographie_standard"
+                maxlength="120"
+              />
+              @if (
+                form.controls.typographie_standard.invalid &&
+                form.controls.typographie_standard.touched
+              ) {
+                <mat-error>120 caractères maximum.</mat-error>
+              }
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" class="element-grid--full">
+              <mat-label>Décoration standard</mat-label>
+              <textarea
+                matInput
+                rows="2"
+                formControlName="decoration_standard"
+              ></textarea>
+            </mat-form-field>
+
+            <mat-checkbox formControlName="est_modulable" class="element-grid--full">
+              Élément modulable
+            </mat-checkbox>
+          </div>
+        </fieldset>
+
+        <fieldset class="element-fieldset">
+          <legend>Dimensions et coût</legend>
+          <div class="element-grid">
+            <mat-form-field appearance="outline" class="element-grid--full">
+              <mat-label>Dimensions (JSON)</mat-label>
+              <textarea
+                matInput
+                rows="5"
+                formControlName="dimensions_mm"
+                spellcheck="false"
+                autocapitalize="off"
+                autocorrect="off"
+                class="element-json"
+              ></textarea>
+              <mat-hint>
+                Objet ou tableau JSON : &#123;"largeur_mm": 300, "hauteur_mm":
+                100&#125; — laisser vide pour effacer.
+              </mat-hint>
+            </mat-form-field>
+
+            @if (dimensionsError(); as error) {
+              <p class="element-error" role="alert">{{ error }}</p>
+            }
+
+            <mat-form-field appearance="outline">
+              <mat-label>Prix unitaire de référence (HT)</mat-label>
+              <input
+                matInput
+                type="number"
+                min="0"
+                step="0.01"
+                formControlName="prix_unitaire_ref_ht"
+              />
+              @if (
+                form.controls.prix_unitaire_ref_ht.invalid &&
+                form.controls.prix_unitaire_ref_ht.touched
+              ) {
+                <mat-error>Valeur positive attendue.</mat-error>
+              }
+            </mat-form-field>
+          </div>
+        </fieldset>
+
+        @if (element(); as current) {
+          <section class="element-meta" aria-labelledby="element-meta-title">
+            <h2 id="element-meta-title">Informations</h2>
+            <dl>
+              <div>
+                <dt>Référence interne</dt>
+                <dd>#{{ current.id }}</dd>
+              </div>
+              <div>
+                <dt>Élément parent</dt>
+                <dd>{{ current.parent_code_element || '—' }}</dd>
+              </div>
+              <div>
+                <dt>Créé le</dt>
+                <dd>{{ current.created_at || '—' }}</dd>
+              </div>
+              <div>
+                <dt>Modifié le</dt>
+                <dd>{{ current.updated_at || '—' }}</dd>
+              </div>
+            </dl>
+          </section>
+        }
+      </form>
+    }
