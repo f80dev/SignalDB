@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     )
 
     database_url: str = (
-        "postgresql+psycopg://hhoareau:hh4271@192.168.10.26:5432/signaldb"
+        "postgresql+psycopg://hhoareau@192.168.10.26:5432/signaldb"
     )
     test_database_url: str | None = None
     storage_dir: str = "../storage"
@@ -36,6 +36,16 @@ class Settings(BaseSettings):
     max_pdf_mb: int = 100
     max_pdf_pages: int = 200
     max_yaml_mb: int = 5
+
+    # Analyse d'image (extraction des paramètres d'un élément photographié).
+    # vision_provider : "claude" | "openai" | "gemini" | "" (désactivé).
+    # "openai" couvre toute API compatible OpenAI (xAI, DashScope/Qwen-VL,
+    # vLLM, Ollama…) via vision_base_url.
+    vision_provider: str = ""
+    vision_api_key: str = ""
+    vision_model: str = ""
+    vision_base_url: str = ""
+    max_image_mb: int = 8
 
     @property
     def cors_origins(self) -> list[str]:

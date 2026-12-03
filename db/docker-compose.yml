@@ -1,24 +1,23 @@
+# Nom de projet figé via COMPOSE_PROJECT_NAME dans db/.env (le container
+# existant tourne sous le projet « signaldb »).
 services:
   postgres:
     image: postgres:17
     container_name: postgres_db
     restart: unless-stopped
     environment:
-      POSTGRES_USER: hhoareau
-      POSTGRES_PASSWORD: hh4271
-      POSTGRES_DB: signaldb
+      POSTGRES_USER: ${POSTGRES_USER:?définir POSTGRES_USER dans db/.env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans db/.env}
+      POSTGRES_DB: ${POSTGRES_DB:?définir POSTGRES_DB dans db/.env}
     ports:
       - "5432:5432"
     volumes:
+      # Données persistantes (volume déjà initialisé — NE PAS vider)
       - /home/hhoareau/tmp/db:/var/lib/postgresql/data
-      # Scripts d'init : joués au premier démarrage seulement (volume vide) :
-      #   CREATE ROLE hhoareau WITH LOGIN SUPERUSER CREATEDB CREATEROLE PASSWORD 'hh4271';
-      #   CREATE DATABASE signaldb OWNER hhoareau;
-      # Sur un volume déjà initialisé, appliquer le .sql à la main :
-      #   docker exec -i -e PGPASSWORD=hh4271 postgres_db psql -h 127.0.0.1 -U admin -d postgres < initdb/01-init-role-db.sql
+      # Scripts d'init : joués au premier démarrage seulement (volume vide)
       - ./initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U hhoareau -d signaldb"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 10s
       timeout: 5s
       retries: 5

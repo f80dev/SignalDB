@@ -86,7 +86,7 @@ La base de données `signaldb` est définie dans `docker-compose.yml` (port `543
 
 ### 4.1 Configuration & Variables d'environnement (`server/.env`)
 ```env
-DATABASE_URL=postgresql+psycopg://hhoareau:hh4271@localhost:5432/signaldb
+DATABASE_URL=postgresql+psycopg://hhoareau:CHANGE_ME_DB_PASSWORD@localhost:5432/signaldb
 STORAGE_DIR=../storage
 AI_PROVIDER=deepseek          # Valeurs acceptées : "deepseek" | "claude"
 DEEPSEEK_API_KEY=sk-...
