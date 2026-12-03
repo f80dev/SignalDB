@@ -3,6 +3,20 @@ import { projectActiveGuard } from './core/guards/project-active.guard';
 
 export const routes: Routes = [
   {
+    path: 'projets/nouveau',
+    loadComponent: () =>
+      import('./features/projets/project-editor-page.component').then(
+        (m) => m.ProjectEditorPageComponent,
+      ),
+  },
+  {
+    path: 'projets/:id/edition',
+    loadComponent: () =>
+      import('./features/projets/project-editor-page.component').then(
+        (m) => m.ProjectEditorPageComponent,
+      ),
+  },
+  {
     path: '',
     loadComponent: () =>
       import('./features/shell/shell.component').then((m) => m.ShellComponent),

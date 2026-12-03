@@ -5,7 +5,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { Projet, ProjetPayload, TYPE_BATIMENTS, TypeBatiment } from '../../core/models';
+import { Router } from '@angular/router';
+import { Projet, TYPE_BATIMENTS, TypeBatiment } from '../../core/models';
 import { ExportService } from '../../core/services/export.service';
 import { ProjectContextService } from '../../core/services/project-context.service';
 import { ProjetsService } from '../../core/services/projets.service';
@@ -13,7 +14,6 @@ import { ConfirmDialogComponent } from '../../shared/confirm-dialog.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { LoadingComponent } from '../../shared/loading.component';
 import { PageHeaderComponent } from '../../shared/page-header.component';
-import { ProjectFormDialogComponent } from './project-form-dialog.component';
 
 @Component({
   selector: 'app-projets-page',
@@ -34,6 +34,7 @@ export class ProjetsPageComponent {
   private readonly service = inject(ProjetsService);
   private readonly context = inject(ProjectContextService);
   private readonly exportService = inject(ExportService);
+  private readonly router = inject(Router);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
 
@@ -65,43 +66,11 @@ export class ProjetsPageComponent {
   }
 
   openCreate(): void {
-    this.dialog
-      .open<ProjectFormDialogComponent, void, ProjetPayload>(
-        ProjectFormDialogComponent,
-        { width: '640px' },
-      )
-      .afterClosed()
-      .subscribe((payload) => {
-        if (!payload) {
-          return;
-        }
-        this.service.create(payload).subscribe((projet) => {
-          this.snackBar.open('Projet créé', 'OK', { duration: 3000 });
-          this.context.select(projet);
-          this.load();
-        });
-      });
+    void this.router.navigate(['/projets/nouveau']);
   }
 
   openEdit(projet: Projet): void {
-    this.dialog
-      .open<ProjectFormDialogComponent, { projet: Projet }, ProjetPayload>(
-        ProjectFormDialogComponent,
-        { width: '640px', data: { projet } },
-      )
-      .afterClosed()
-      .subscribe((payload) => {
-        if (!payload) {
-          return;
-        }
-        this.service.update(projet.id, payload).subscribe((updated) => {
-          this.snackBar.open('Projet mis à jour', 'OK', { duration: 3000 });
-          if (this.activeId() === updated.id) {
-            this.context.select(updated);
-          }
-          this.load();
-        });
-      });
+    void this.router.navigate(['/projets', projet.id, 'edition']);
   }
 
   typeBatimentLabel(type: TypeBatiment | null | undefined): string {

@@ -725,6 +725,17 @@ export class ImplantationPageComponent implements AfterViewInit {
     }
   }
 
+  /** Infobulle du bouton de positionnement IA. */
+  aiButtonTooltip(): string {
+    if (this.isManualAi()) {
+      return "Copier le prompt dans le presse-papier pour l'utiliser dans DeepSeek ou Claude";
+    }
+    if (this.aiAllowedCount() === 0) {
+      return 'Cochez au moins un élément du catalogue pour lancer le positionnement IA';
+    }
+    return `Positionner sur le plan les éléments cochés du catalogue via ${this.aiProviderLabel()}`;
+  }
+
   generateAi(): void {
     const plan = this.plan();
     if (!plan || this.aiGenerating()) {
@@ -774,6 +785,12 @@ export class ImplantationPageComponent implements AfterViewInit {
       });
   }
 
+  /** Éléments autorisés (liste vide = tous les éléments du catalogue). */
+  private aiElementIds(): number[] | undefined {
+    const ids = Array.from(this.aiAllowedElementIds());
+    return ids.length ? ids : undefined;
+  }
+
   /** Récupère le prompt côté serveur et le copie dans le presse-papier. */
   copyAiPrompt(): void {
     const plan = this.plan();
@@ -785,7 +802,7 @@ export class ImplantationPageComponent implements AfterViewInit {
       .aiPrompt(plan.projet_id, {
         plan_id: plan.id,
         statut: 'BROUILLON',
-        element_ids: Array.from(this.aiAllowedElementIds()),
+        element_ids: this.aiElementIds(),
       })
       .subscribe({
         next: (prompt) => {
@@ -808,6 +825,21 @@ export class ImplantationPageComponent implements AfterViewInit {
       });
   }
 
+  /** Copie le prompt déjà généré (mode manuel). */
+  copyPromptText(): void {
+    const prompt = this.aiPrompt();
+    if (!prompt) {
+      return;
+    }
+    void this.clipboard.copy(prompt.prompt).then((copied) => {
+      this.snackBar.open(
+        copied ? 'Prompt copié dans le presse-papier' : 'Copie impossible',
+        'OK',
+        { duration: 2500 },
+      );
+    });
+  }
+
   /** Applique la réponse YAML collée manuellement. */
   applyManualAi(): void {
     const plan = this.plan();
@@ -820,7 +852,7 @@ export class ImplantationPageComponent implements AfterViewInit {
       .applyAi(plan.projet_id, {
         plan_id: plan.id,
         statut: 'BROUILLON',
-        element_ids: Array.from(this.aiAllowedElementIds()),
+        element_ids: this.aiElementIds(),
         yaml,
       })
       .subscribe({

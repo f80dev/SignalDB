@@ -213,3 +213,86 @@ def test_svg_export_returns_illustrator_ready_document(db):
     assert "CS" in svg
     assert "Chambre 101" in svg
     assert "VALIDE_MOA" in svg
+
+
+CHARTE_COMPLETE = {
+    "version": 1,
+    "polices": [
+        {
+            "nom": "Omnes Semi-Bold",
+            "usages": ["Titres"],
+            "fichiers": [
+                {
+                    "chemin": "C:/polices/Omnes-SemiBold.otf",
+                    "format": "otf",
+                    "poids": "SemiBold",
+                    "style": None,
+                }
+            ],
+        }
+    ],
+    "couleurs": [
+        {
+            "nom": "Bleu Hôpital",
+            "hex": "#1B5EA8",
+            "usages": ["Titres"],
+            "reference": "Pantone 7409 C",
+            "ordre": 0,
+        }
+    ],
+    "pictogrammes": [
+        {
+            "nom": "Sortie de secours",
+            "description": "Pictogramme ISO 7001.",
+            "representations": [
+                {
+                    "chemin": "https://cdn/evacuation.svg",
+                    "format": "svg",
+                    "variante": "monochrome",
+                }
+            ],
+        }
+    ],
+}
+
+
+def test_projet_charte_is_persisted_and_read_back(db):
+    from app.routers.projets import create_projet, update_projet
+    from app.schemas.projets import ProjetCreate, ProjetUpdate
+
+    reference = f"ZZ-TEST-{uuid.uuid4().hex[:8]}"
+    created = create_projet(
+        ProjetCreate(reference_affaire=reference, nom="Projet charte"), db=db
+    )
+
+    updated = update_projet(
+        created.id, ProjetUpdate(nuancier_charte=CHARTE_COMPLETE), db=db
+    )
+    assert updated.nuancier_charte == CHARTE_COMPLETE
+
+    reloaded = update_projet(
+        created.id, ProjetUpdate(nom="Projet charte renommé"), db=db
+    )
+    assert reloaded.nuancier_charte == CHARTE_COMPLETE
+
+
+def test_projet_charte_keeps_legacy_flat_keys(db):
+    from app.models import Projet
+    from app.routers.projets import update_projet
+    from app.schemas.projets import ProjetUpdate
+    from app.services.charte import empty_nuancier
+
+    reference = f"ZZ-TEST-{uuid.uuid4().hex[:8]}"
+    projet = Projet(
+        reference_affaire=reference,
+        nom="Projet charte legacy",
+        nuancier_charte={"KANDINSKY": "Pantone 7409 C"},
+    )
+    db.add(projet)
+    db.commit()
+
+    updated = update_projet(
+        projet.id, ProjetUpdate(nuancier_charte=empty_nuancier()), db=db
+    )
+    assert updated.nuancier_charte["KANDINSKY"] == "Pantone 7409 C"
+    assert updated.nuancier_charte["couleurs"] == []

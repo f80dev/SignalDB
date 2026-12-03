@@ -42,6 +42,12 @@ body {
   height: 100%;
 }
 
+app-root {
+  display: block;
+  height: 100%;
+}
+
+
 * {
   box-sizing: border-box;
 }
@@ -274,14 +280,233 @@ app-shell {
 }
 
 /* ==========================================================================
-   5. Module « projets »
+   5. Module « projets » — éditeur plein écran
    ========================================================================== */
 
-app-project-form-dialog {
-  .dialog-grid {
-    min-width: min(560px, 80vw);
+app-project-editor-page {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+
+  .editor-page {
+    display: flex;
+    flex-direction: column;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background: var(--mat-sys-surface);
+  }
+
+  .editor-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+    background: var(--mat-sys-surface-container-low);
+  }
+
+  .editor-header__titles {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .editor-header__title {
+    margin: 0;
+    font: var(--mat-sys-title-large);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .editor-header__actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .editor-body {
+    flex: 1;
+    overflow: auto;
+    padding: 24px;
+  }
+
+  .editor-form {
+    display: block;
+  }
+
+  .editor-tab {
+    padding: 16px 4px;
+  }
+
+  .editor-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    max-width: 980px;
+  }
+
+  .editor-grid--full {
+    grid-column: span 2;
   }
 }
+
+/* --- Charte graphique (onglets polices / palette / pictogrammes) --- */
+.charte-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.charte-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.charte-item {
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 12px;
+  padding: 16px;
+  background: var(--mat-sys-surface-container-lowest);
+}
+
+.charte-item__header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.charte-item__section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.charte-label {
+  font: var(--mat-sys-label-large);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.charte-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.charte-field--grow {
+  flex: 1 1 240px;
+  min-width: 220px;
+}
+
+.charte-field--narrow {
+  flex: 0 0 160px;
+}
+
+.charte-chips-input {
+  max-width: 320px;
+  padding: 8px 10px;
+  border: 1px solid var(--mat-sys-outline);
+  border-radius: 8px;
+  background: var(--mat-sys-surface);
+  color: inherit;
+  font: inherit;
+}
+
+.chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.swatch-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.swatch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 10px;
+  background: var(--mat-sys-surface-container-lowest);
+}
+
+.swatch__chip {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+}
+
+.swatch__chip--large {
+  width: 36px;
+  height: 36px;
+}
+
+.swatch__label {
+  font: var(--mat-sys-body-medium);
+}
+
+.swatch__hex {
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.swatch-input {
+  width: 44px;
+  height: 36px;
+  padding: 2px;
+  border: 1px solid var(--mat-sys-outline);
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.preview-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 140px;
+  min-height: 72px;
+  padding: 8px;
+  border: 1px dashed var(--mat-sys-outline);
+  border-radius: 10px;
+  font: var(--mat-sys-title-medium);
+  text-align: center;
+}
+
+.preview-tile--image {
+  object-fit: contain;
+}
+
+.preview-tile__label {
+  font: var(--mat-sys-label-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.preview-tile__path {
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+  word-break: break-all;
+}
+
 
 /* ==========================================================================
    6. Module « plans »

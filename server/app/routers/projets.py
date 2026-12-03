@@ -12,6 +12,7 @@ from app.config import settings
 from app.database import get_db
 from app.models import Projet
 from app.schemas.projets import ProjetCreate, ProjetOut, ProjetUpdate
+from app.services.charte import merge_nuancier
 
 router = APIRouter(tags=["projets"])
 
@@ -35,7 +36,9 @@ def get_projet(projet_id: int, db: Session = Depends(get_db)) -> Projet:
 
 @router.post("/projets", response_model=ProjetOut, status_code=status.HTTP_201_CREATED)
 def create_projet(payload: ProjetCreate, db: Session = Depends(get_db)) -> Projet:
-    projet = Projet(**payload.model_dump())
+    # ``mode="json"`` transforme le sous-modèle NuancierCharte en dict
+    # sérialisable par la colonne JSONB.
+    projet = Projet(**payload.model_dump(mode="json"))
     db.add(projet)
     try:
         db.commit()
@@ -53,8 +56,15 @@ def update_projet(
     projet_id: int, payload: ProjetUpdate, db: Session = Depends(get_db)
 ) -> Projet:
     projet = get_projet_or_404(db, projet_id)
-    data = payload.model_dump(exclude_unset=True)
+    data = payload.model_dump(exclude_unset=True, mode="json")
     for key, value in data.items():
+        if key == "nuancier_charte":
+            # Les clés inconnues d'un nuancier existant (format plat legacy)
+            # sont conservées lors de la mise à jour.
+            projet.nuancier_charte = (
+                None if value is None else merge_nuancier(projet.nuancier_charte, value)
+            )
+            continue
         setattr(projet, key, value)
     if data:
         projet.updated_at = func.now()

@@ -1,3 +1,5 @@
+import { NuancierCharte } from './charte.model';
+
 export type TypeBatiment =
   | 'MAIRIE'
   | 'HOPITAL'
@@ -22,7 +24,7 @@ export interface Projet {
   maitrise_oeuvre?: string | null;
   type_batiment?: TypeBatiment | null;
   fabricant?: Record<string, unknown> | null;
-  nuancier_charte?: Record<string, unknown> | null;
+  nuancier_charte?: NuancierCharte | null;
   metadonnees_dossier?: Record<string, unknown> | null;
   created_at?: string | null;
   updated_at?: string | null;
@@ -37,4 +39,5 @@ export interface ProjetPayload {
   client_entite?: string | null;
   maitrise_oeuvre?: string | null;
   type_batiment?: TypeBatiment | null;
+  nuancier_charte?: NuancierCharte | null;
 }
