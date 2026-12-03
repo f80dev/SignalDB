@@ -204,6 +204,34 @@ class ElementImportItem(BaseModel):
     message: str | None = None
 
 
+class ElementImageAnalysis(BaseModel):
+    """Paramètres extraits d'une image par un modèle de vision.
+
+    Tous les champs sont facultatifs : le modèle ne renvoie que ce qu'il a pu
+    lire ou déduire, et l'opérateur complète dans l'écran de création.
+    """
+
+    code_element: str | None = None
+    titre: str | None = None
+    categorie: str | None = None
+    code_support: str | None = None
+    support_materiau: str | None = None
+    decoration_standard: str | None = None
+    typographie_standard: str | None = None
+    fixation_standard: str | None = None
+    environnement: Environnement | None = None
+    mode_pose: ModePose | None = None
+    nombre_faces: int | None = None
+    hauteur_pose_pmr_mm: int | None = None
+    dimensions_mm: dict | list | None = None
+    est_modulable: bool | None = None
+    champs_deduits: list[str] = Field(default_factory=list)
+    notes: list[str] = Field(default_factory=list)
+    confiance: float | None = None
+    provider: str | None = None
+    model: str | None = None
+
+
 class ElementImportReport(BaseModel):
     created: int
     updated: int

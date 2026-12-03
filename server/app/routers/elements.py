@@ -13,6 +13,7 @@ from app.models import ElementSignaletique, Implantation
 from app.schemas.elements import (
     ElementCreate,
     ElementDuplicateRequest,
+    ElementImageAnalysis,
     ElementImportReport,
     ElementOut,
     ElementPage,
@@ -21,6 +22,12 @@ from app.schemas.elements import (
 from app.services import ai_settings, yaml_service
 from app.services.ai_service import build_enricher
 from app.services.duplication import build_duplicates
+from app.services.element_vision import (
+    VisionError,
+    VisionNotConfigured,
+    analyze_image,
+    resolve_provider,
+)
 
 router = APIRouter(tags=["elements"])
 
@@ -105,6 +112,17 @@ def list_element_categories(db: Session = Depends(get_db)) -> list[str]:
     return [value for value in rows if value]
 
 
+@router.get("/elements/vision-status")
+def vision_status() -> dict[str, object]:
+    """Indique si l'analyse d'image est disponible et avec quel fournisseur."""
+    provider = resolve_provider()
+    return {
+        "configured": bool(provider),
+        "provider": provider or None,
+        "model": (settings.vision_model or None) if provider else None,
+    }
+
+
 @router.get("/elements/{element_id}", response_model=ElementOut)
 def get_element(element_id: int, db: Session = Depends(get_db)) -> ElementOut:
     element = get_element_or_404(db, element_id)
@@ -171,6 +189,24 @@ def delete_element(element_id: int, db: Session = Depends(get_db)) -> None:
         )
     db.delete(element)
     db.commit()
+
+
+@router.post("/elements/analyze-image", response_model=ElementImageAnalysis)
+def analyze_element_image(file: UploadFile = File(...)) -> ElementImageAnalysis:
+    """Analyse une photo d'élément et renvoie les paramètres à pré-remplir."""
+    max_bytes = max(1, settings.max_image_mb) * 1024 * 1024
+    content = file.file.read(max_bytes + 1)
+    if len(content) > max_bytes:
+        raise HTTPException(
+            status_code=413,
+            detail=f"image exceeds maximum size of {settings.max_image_mb} MB",
+        )
+    try:
+        return analyze_image(content, file.content_type or "", config=settings)
+    except VisionNotConfigured as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except VisionError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.post("/elements/import-yaml", response_model=ElementImportReport)
