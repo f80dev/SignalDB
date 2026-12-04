@@ -282,6 +282,32 @@ app-shell {
   a.active {
     background: var(--mat-sys-secondary-container);
   }
+
+  /* Le bouton d'ouverture du menu n'existe que sur téléphone. */
+  .menu-toggle {
+    display: none;
+  }
+
+  /* Sur téléphone : le menu latéral est un tiroir superposé, replié par défaut.
+     Le bouton « menu » de la barre d'outils permet de l'ouvrir / le refermer. */
+  @media (max-width: 768px) {
+    .sidenav {
+      width: 260px;
+    }
+
+    .menu-toggle {
+      display: inline-flex;
+      flex-shrink: 0;
+    }
+
+    .project-select {
+      max-width: 45vw;
+    }
+
+    .content {
+      padding: 12px;
+    }
+  }
 }
 
 /* ==========================================================================
