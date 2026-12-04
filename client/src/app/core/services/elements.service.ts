@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
   ElementCreatePayload,
+  ElementDocumentImportReport,
   ElementDuplicatePayload,
   ElementFilters,
   ElementImageAnalysis,
@@ -112,6 +113,26 @@ export class ElementsService {
       form.append('projet_id', String(projetId));
     }
     return this.http.post<ElementSignaletique>(`${this.base}/import-document`, form);
+  }
+
+  /**
+   * Analyse plusieurs documents PDF par l'IA et crée un élément par document.
+   */
+  importDocuments(
+    files: File[],
+    projetId?: number | null,
+  ): Observable<ElementDocumentImportReport> {
+    const form = new FormData();
+    for (const file of files) {
+      form.append('files', file, file.name);
+    }
+    if (projetId !== null && projetId !== undefined) {
+      form.append('projet_id', String(projetId));
+    }
+    return this.http.post<ElementDocumentImportReport>(
+      `${this.base}/import-documents`,
+      form,
+    );
   }
 
   /** Rend le prompt `analyse_element.md` pour un document PDF (mode manuel). */

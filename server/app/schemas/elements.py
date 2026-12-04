@@ -245,6 +245,20 @@ class ElementImportReport(BaseModel):
     warnings: list[str] = Field(default_factory=list)
 
 
+class ElementDocumentImportError(BaseModel):
+    """Erreur survenue pour un document lors d'un import multiple."""
+
+    filename: str
+    detail: str
+
+
+class ElementDocumentImportReport(BaseModel):
+    """Résultat d'un import de plusieurs documents PDF."""
+
+    created: list[ElementOut] = Field(default_factory=list)
+    errors: list[ElementDocumentImportError] = Field(default_factory=list)
+
+
 class ElementModele3D(BaseModel):
     """Représentation 3D (OBJ) d'un élément de signalétique."""
 

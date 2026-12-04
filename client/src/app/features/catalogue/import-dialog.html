@@ -5,8 +5,8 @@
         (change)="onSourceChange($event.value)"
         aria-label="Type de source à importer"
       >
-        <mat-button-toggle value="yaml">Catalogue YAML</mat-button-toggle>
-        <mat-button-toggle value="pdf">Document PDF</mat-button-toggle>
+        <mat-button-toggle value="yaml">Catalogue YAML / JSON</mat-button-toggle>
+        <mat-button-toggle value="pdf">Documents PDF</mat-button-toggle>
       </mat-button-toggle-group>
 
       <p class="text-hint">
@@ -21,29 +21,50 @@
 
       @if (source() === 'yaml') {
         <p class="text-hint">
-          Le fichier doit contenir une liste <code>bons_a_tirer</code> (format
-          elements_signaletique_hopital.yaml).
+          Le fichier doit contenir une liste d’éléments de signalétique, soit
+          au format historique <code>bons_a_tirer</code>
+          (elements_signaletique_hopital.yaml), soit au format détaillé
+          (<code>code</code>, <code>nom</code>, <code>categorie</code>,
+          <code>technique</code>, <code>graphisme</code>,
+          <code>accessibilite_normes</code>, <code>source_pdf</code>). Les
+          extensions <code>.yaml</code>, <code>.yml</code> et
+          <code>.json</code> sont acceptées.
         </p>
-        <input type="file" accept=".yaml,.yml" (change)="onFile($event)" />
+        <input type="file" accept=".yaml,.yml,.json" (change)="onFile($event)" />
         <mat-slide-toggle [checked]="useAi()" (change)="useAi.set($event.checked)">
           Enrichissement IA (DeepSeek / Claude)
         </mat-slide-toggle>
       } @else {
         <p class="text-hint">
-          Le document PDF (fiche produit, cahier des charges, bon à tirer…) est
-          analysé par l’IA : les paramètres extraits créent un nouvel élément
-          de signalétique, ouvert immédiatement en mode édition.
+          Les documents PDF (fiche produit, cahier des charges, bon à tirer…)
+          sont analysés par l’IA : les paramètres extraits créent un nouvel
+          élément de signalétique par document, ouvert immédiatement en mode
+          édition. Plusieurs fichiers peuvent être sélectionnés à la fois.
         </p>
-        <input type="file" accept=".pdf,application/pdf" (change)="onFile($event)" />
+        <input
+          type="file"
+          accept=".pdf,application/pdf"
+          multiple
+          (change)="onFile($event)"
+        />
       }
 
-      @if (fileName()) {
-        <p class="file">Sélection : {{ fileName() }}</p>
+      @if (files().length) {
+        <ul class="file-list">
+          @for (file of files(); track file; let i = $index) {
+            <li>
+              <span class="file">{{ file.name }}</span>
+              <button mat-button type="button" (click)="removeFile(i)">
+                Retirer
+              </button>
+            </li>
+          }
+        </ul>
       }
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button mat-button (click)="ref.close()">Annuler</button>
-      <button mat-flat-button [disabled]="!file()" (click)="submit()">
+      <button mat-flat-button [disabled]="!files().length" (click)="submit()">
         {{ source() === 'pdf' ? 'Analyser et créer' : 'Importer' }}
       </button>
     </mat-dialog-actions>

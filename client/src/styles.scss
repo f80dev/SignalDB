@@ -1023,6 +1023,27 @@ app-import-yaml-dialog {
     font-weight: 500;
   }
 
+  .file-list {
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+    max-height: 180px;
+    overflow-y: auto;
+  }
+
+  .file-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 0;
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+
+    .file {
+      margin-top: 0;
+    }
+  }
+
   code {
     background: var(--mat-sys-surface-container-high);
     padding: 1px 5px;

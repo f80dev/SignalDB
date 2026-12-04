@@ -10,7 +10,8 @@ export type ImportSource = 'yaml' | 'pdf';
 
 export interface ImportSelection {
   source: ImportSource;
-  file: File;
+  /** Fichiers sélectionnés (plusieurs pour les documents PDF). */
+  files: File[];
   useAi: boolean;
 }
 
@@ -32,28 +33,30 @@ export class ImportDialogComponent {
   );
   readonly projectContext = inject(ProjectContextService);
   readonly source = signal<ImportSource>('yaml');
-  readonly file = signal<File | null>(null);
-  readonly fileName = signal('');
+  readonly files = signal<File[]>([]);
   readonly useAi = signal(true);
 
   onSourceChange(source: ImportSource): void {
     this.source.set(source);
-    this.file.set(null);
-    this.fileName.set('');
+    this.files.set([]);
   }
 
   onFile(event: Event): void {
     const input = event.target as HTMLInputElement;
-    const file = input.files?.[0] ?? null;
-    this.file.set(file);
-    this.fileName.set(file?.name ?? '');
+    const selected = Array.from(input.files ?? []);
+    // Le catalogue YAML / JSON reste mono-fichier : seul le premier est retenu.
+    this.files.set(this.source() === 'pdf' ? selected : selected.slice(0, 1));
     input.value = '';
   }
 
+  removeFile(index: number): void {
+    this.files.update((files) => files.filter((_, i) => i !== index));
+  }
+
   submit(): void {
-    const file = this.file();
-    if (file) {
-      this.ref.close({ source: this.source(), file, useAi: this.useAi() });
+    const files = this.files();
+    if (files.length) {
+      this.ref.close({ source: this.source(), files, useAi: this.useAi() });
     }
   }
 }

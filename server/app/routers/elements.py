@@ -15,6 +15,8 @@ from app.database import get_db
 from app.models import ElementSignaletique, Implantation, Projet
 from app.schemas.elements import (
     ElementCreate,
+    ElementDocumentImportError,
+    ElementDocumentImportReport,
     ElementDuplicateRequest,
     ElementImageAnalysis,
     ElementImportReport,
@@ -52,6 +54,7 @@ router = APIRouter(tags=["elements"])
 
 MAX_YAML_BYTES = settings.max_yaml_mb * 1024 * 1024
 MAX_OBJ_BYTES = 4 * 1024 * 1024
+MAX_DOCUMENTS_PER_IMPORT = 20
 
 
 def get_element_or_404(db: Session, element_id: int) -> ElementSignaletique:
@@ -530,6 +533,60 @@ def import_document(
     return _create_element_from_analysis(db, analysis, filename, projet_id)
 
 
+@router.post(
+    "/elements/import-documents",
+    response_model=ElementDocumentImportReport,
+    status_code=status.HTTP_201_CREATED,
+)
+def import_documents(
+    files: list[UploadFile] = File(...),
+    projet_id: int | None = Form(None),
+    db: Session = Depends(get_db),
+) -> ElementDocumentImportReport:
+    """Analyse plusieurs documents PDF et crée un élément par document.
+
+    Les documents sont traités successivement : une erreur sur un document
+    n'interrompt pas les suivants. Le rapport liste les éléments créés et les
+    erreurs rencontrées, avec le nom du fichier concerné.
+    """
+    if not files:
+        raise HTTPException(status_code=400, detail="no file provided")
+    if len(files) > MAX_DOCUMENTS_PER_IMPORT:
+        raise HTTPException(
+            status_code=400,
+            detail=f"at most {MAX_DOCUMENTS_PER_IMPORT} documents can be imported at once",
+        )
+
+    created: list[ElementOut] = []
+    errors: list[ElementDocumentImportError] = []
+    for file in files:
+        filename = (file.filename or "").strip()
+        try:
+            content, filename = _read_pdf(file)
+            analysis = analyze_document(
+                content, filename, max_pages=max(1, settings.max_pdf_pages)
+            )
+            created.append(
+                _create_element_from_analysis(db, analysis, filename, projet_id)
+            )
+        except HTTPException as exc:
+            db.rollback()
+            errors.append(
+                ElementDocumentImportError(
+                    filename=filename or "document.pdf", detail=str(exc.detail)
+                )
+            )
+        except DocumentAnalysisError as exc:
+            db.rollback()
+            errors.append(
+                ElementDocumentImportError(
+                    filename=filename or "document.pdf", detail=str(exc)
+                )
+            )
+
+    return ElementDocumentImportReport(created=created, errors=errors)
+
+
 @router.post("/elements/import-yaml", response_model=ElementImportReport)
 def import_yaml(
     file: UploadFile = File(...),
@@ -538,8 +595,14 @@ def import_yaml(
     db: Session = Depends(get_db),
 ) -> ElementImportReport:
     filename = (file.filename or "").lower()
-    if not (filename.endswith(".yaml") or filename.endswith(".yml")):
-        raise HTTPException(status_code=400, detail="only .yaml/.yml files are accepted")
+    if not (
+        filename.endswith(".yaml")
+        or filename.endswith(".yml")
+        or filename.endswith(".json")
+    ):
+        raise HTTPException(
+            status_code=400, detail="only .yaml/.yml/.json files are accepted"
+        )
 
     content = file.file.read()
     if len(content) > MAX_YAML_BYTES:

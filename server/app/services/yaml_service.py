@@ -18,6 +18,7 @@ from app.services.ai_service import AIEnricher, FIELDS
 logger = logging.getLogger(__name__)
 
 INTERNAL_LOCALISATION = "_localisation"
+INTERNAL_DETAILED = "_detailed"
 
 HEIGHT_RE = re.compile(r"(\d{3,4})(?:\s*mm)?", re.IGNORECASE)
 DIMS_RE = re.compile(r"(\d+)\s*[xX×]\s*(\d+)")
@@ -36,6 +37,71 @@ MODE_PATTERNS: list[tuple[re.Pattern[str], str]] = [
 
 ELEMENT_COLUMNS = {
     column.name for column in ElementSignaletique.__table__.columns
+}
+
+# Clés acceptées à la racine d'un document YAML/JSON d'import.
+ROOT_ITEM_KEYS = (
+    "bons_a_tirer",
+    "elements",
+    "elements_signaletique",
+    "signaletique",
+    "catalogue",
+)
+
+# Environnement décrit par le format détaillé.
+DETAILED_ENVIRONNEMENTS = {
+    "exterieur": "EXTERIEUR",
+    "exterieure": "EXTERIEUR",
+    "outside": "EXTERIEUR",
+    "interieur": "INTERIEUR",
+    "interieure": "INTERIEUR",
+    "inside": "INTERIEUR",
+    "mixte": "MIXTE",
+    "exterieur et interieur": "MIXTE",
+    "exterieur / interieur": "MIXTE",
+}
+
+# Type d'éclairage décrit par le format détaillé.
+DETAILED_ECLAIRAGES = {
+    "aucun": "AUCUN",
+    "none": "AUCUN",
+    "sans eclairage": "AUCUN",
+    "retro": "RETROECLAIRE_LED",
+    "retro eclaire": "RETROECLAIRE_LED",
+    "retro eclairage": "RETROECLAIRE_LED",
+    "face": "ECLAIRE_FACE",
+    "eclaire face": "ECLAIRE_FACE",
+    "tranche": "ECLAIRE_TRANCHE",
+    "eclaire tranche": "ECLAIRE_TRANCHE",
+    "ecran": "ECRAN_DYNAMIQUE",
+    "dynamique": "ECRAN_DYNAMIQUE",
+}
+
+# Nombre de faces déduit du libellé du format détaillé.
+DETAILED_FACES = {
+    "simple": 1,
+    "simple_face": 1,
+    "face_unique": 1,
+    "une_face": 1,
+    "double": 2,
+    "double_face": 2,
+    "deux_faces": 2,
+    "trois": 3,
+    "trois_faces": 3,
+    "quadruple": 4,
+    "quadruple_face": 4,
+}
+
+# Valeurs de `categorie` trop génériques : la famille est alors plus parlante.
+GENERIC_CATEGORIES = {
+    "exterieur",
+    "exterieure",
+    "exterieurs",
+    "interieur",
+    "interieure",
+    "mixe",
+    "mixte",
+    "signaletique",
 }
 
 
@@ -118,6 +184,208 @@ def map_item(item: dict[str, Any]) -> dict[str, Any]:
     return row
 
 
+def _clean_str(value: Any, limit: int | None = None) -> str | None:
+    """Renvoie une chaîne non vide (tronquée), ou ``None``."""
+    if value is None or isinstance(value, bool):
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    return text[:limit] if limit else text
+
+
+def _clean_int(value: Any) -> int | None:
+    if value is None or value == "":
+        return None
+    try:
+        return int(float(value))
+    except (TypeError, ValueError):
+        return None
+
+
+def _clean_bool(value: Any) -> bool | None:
+    if value is None or value == "":
+        return None
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return bool(value)
+    return str(value).strip().lower() in ("true", "1", "oui", "yes", "vrai")
+
+
+def _section(item: dict[str, Any], key: str) -> dict[str, Any]:
+    value = item.get(key)
+    if isinstance(value, dict):
+        return value
+    return {}
+
+
+def is_detailed_item(item: dict[str, Any]) -> bool:
+    """Vrai si l'élément suit le format « signalétique détaillée ».
+
+    Le format détaillé décrit un élément avec les sections ``technique``,
+    ``graphisme``, ``accessibilite_normes`` et ``source_pdf`` ; le format
+    historique (``bons_a_tirer``) utilise ``numero`` et
+    ``specifications_techniques``.
+    """
+    if "specifications_techniques" in item or "numero" in item:
+        return False
+    return any(
+        key in item
+        for key in ("technique", "graphisme", "accessibilite_normes", "source_pdf")
+    ) or ("nom" in item and "code" in item)
+
+
+def map_detailed_item(item: dict[str, Any]) -> dict[str, Any]:
+    """Convertit un élément du format détaillé en ligne d'import.
+
+    Le format détaillé est plus riche que le format ``bons_a_tirer`` : chaque
+    section est repliée dans la colonne du modèle qui la porte, et les
+    informations non modélisées (description, source PDF, normes) sont
+    conservées dans ``specs_structure``.
+    """
+    code = _clean_str(item.get("code") or item.get("code_element"), 60)
+    if not code:
+        raise ValueError("missing code")
+    nom = _clean_str(item.get("nom") or item.get("titre"), 255)
+    if not nom:
+        raise ValueError("missing nom")
+
+    technique = _section(item, "technique")
+    graphisme = _section(item, "graphisme")
+    accessibilite = _section(item, "accessibilite_normes")
+    source_pdf = _section(item, "source_pdf")
+
+    famille = _clean_str(item.get("famille"), 120)
+    categorie_brute = _clean_str(item.get("categorie"), 120)
+    categorie = categorie_brute or famille or "Signalétique"
+    if famille and categorie_brute and categorie_brute.lower() in GENERIC_CATEGORIES:
+        categorie = famille
+
+    environnement = None
+    emplacement = _clean_str(item.get("emplacement"))
+    if emplacement:
+        environnement = DETAILED_ENVIRONNEMENTS.get(emplacement.lower())
+    if environnement is None:
+        valeur = _clean_str(item.get("environnement"))
+        if valeur:
+            environnement = DETAILED_ENVIRONNEMENTS.get(valeur.lower())
+
+    type_eclairage = None
+    eclairage = _clean_str(technique.get("eclairage"))
+    if eclairage:
+        type_eclairage = DETAILED_ECLAIRAGES.get(eclairage.lower())
+        if type_eclairage is None:
+            lowered = eclairage.lower()
+            for key, value in DETAILED_ECLAIRAGES.items():
+                if key in lowered:
+                    type_eclairage = value
+                    break
+
+    nombre_faces = None
+    faces = _clean_str(technique.get("faces"))
+    if faces:
+        key = faces.lower().replace(" ", "_").replace("-", "_")
+        nombre_faces = DETAILED_FACES.get(key)
+        if nombre_faces is None:
+            for name, count in DETAILED_FACES.items():
+                if name in key:
+                    nombre_faces = count
+                    break
+
+    couleur_texte = None
+    couleurs = graphisme.get("couleurs")
+    if isinstance(couleurs, list):
+        parts = []
+        for couleur in couleurs:
+            if not isinstance(couleur, dict):
+                continue
+            zone = _clean_str(couleur.get("zone"))
+            reference = _clean_str(couleur.get("reference"))
+            if zone and reference:
+                parts.append(f"{zone} : {reference}")
+            elif reference:
+                parts.append(reference)
+        couleur_texte = " ; ".join(parts) or None
+
+    decoration_parts = [
+        _clean_str(technique.get("finition")),
+        _clean_str(graphisme.get("procede_marquage")),
+        couleur_texte,
+    ]
+    decoration = " ; ".join(part for part in decoration_parts if part) or None
+
+    dimensions = item.get("dimensions")
+    if isinstance(dimensions, dict) and dimensions:
+        dimensions = {
+            str(key): value for key, value in dimensions.items() if value is not None
+        }
+    else:
+        dimensions = parse_dimensions(item)
+
+    specs_structure: dict[str, Any] = {}
+    if famille:
+        specs_structure["famille"] = famille
+    description = _clean_str(item.get("description"))
+    if description:
+        specs_structure["description"] = description
+    if technique:
+        specs_structure["technique"] = technique
+    if graphisme:
+        specs_structure["graphisme"] = graphisme
+    if accessibilite:
+        specs_structure["accessibilite_normes"] = accessibilite
+    if source_pdf:
+        specs_structure["source_pdf"] = source_pdf
+    norms = accessibilite.get("normes_references")
+    if isinstance(norms, list):
+        specs_structure["normes_references"] = norms
+
+    modulaire = _clean_bool(technique.get("modularite"))
+    hauteur_pose = _clean_int(accessibilite.get("hauteur_pose_axe_mm"))
+
+    row: dict[str, Any] = {
+        "code_element": code,
+        "code_support": _clean_str(item.get("code_support"), 30),
+        "categorie": categorie[:120],
+        "titre": nom,
+        "support_materiau": _clean_str(technique.get("materiau_principal")),
+        "decoration_standard": decoration,
+        "dimensions_mm": dimensions,
+        "typographie_standard": _clean_str(graphisme.get("typographie"), 120),
+        "fixation_standard": _clean_str(technique.get("mode_fixation")),
+        "nombre_faces": nombre_faces,
+        "est_modulable": modulaire,
+        "type_eclairage": type_eclairage,
+        "hauteur_pose_pmr_mm": hauteur_pose,
+        "hauteur_caractere_min_mm": _clean_int(graphisme.get("hauteur_caracteres_mm")),
+        "contraste_min_pct": _clean_int(accessibilite.get("contraste_visuel")),
+        "braille_obligatoire": _clean_bool(accessibilite.get("braille")),
+        "relief_tactile": _clean_bool(accessibilite.get("relief_tactile")),
+        "specs_structure": specs_structure or None,
+        INTERNAL_LOCALISATION: " ".join(
+            part
+            for part in (
+                categorie,
+                famille or "",
+                description or "",
+                _clean_str(technique.get("mode_fixation")) or "",
+            )
+            if part
+        ),
+        INTERNAL_DETAILED: True,
+    }
+    row.update(heuristic_enrichment(row))
+    # Les valeurs explicites du format détaillé priment sur les heuristiques.
+    if environnement:
+        row["environnement"] = environnement
+    if modulaire is not None:
+        row["est_modulable"] = modulaire
+    if hauteur_pose is not None:
+        row["hauteur_pose_pmr_mm"] = hauteur_pose
+    return row
+
+
 def _dimension_height_candidates(dimensions: Any) -> list[int]:
     found: list[int] = []
 
@@ -184,21 +452,46 @@ def heuristic_enrichment(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def extract_items(document: Any) -> list[Any] | None:
+    """Retrouve la liste d'éléments dans un document YAML/JSON.
+
+    Trois écritures sont acceptées :
+    - ``{"bons_a_tirer": [...]}`` (format historique) ;
+    - ``{"elements": [...]}`` ou une autre clé racine connue ;
+    - une liste d'éléments à la racine, ou un élément unique.
+    """
+    if isinstance(document, list):
+        return document
+    if not isinstance(document, dict):
+        return None
+    for key in ROOT_ITEM_KEYS:
+        value = document.get(key)
+        if isinstance(value, list):
+            return value
+    if is_detailed_item(document) or ("titre" in document and "categorie" in document):
+        return [document]
+    return None
+
+
 def build_rows(document: Any) -> tuple[list[dict[str, Any]], list[str]]:
     rows: list[dict[str, Any]] = []
     errors: list[str] = []
-    if not isinstance(document, dict):
-        return rows, ["YAML root must be a mapping"]
-    items = document.get("bons_a_tirer")
-    if not isinstance(items, list):
-        return rows, ["Missing 'bons_a_tirer' list"]
+    items = extract_items(document)
+    if items is None:
+        return rows, [
+            "Missing list of elements: expected 'bons_a_tirer' (legacy format) "
+            "or a list of detailed elements"
+        ]
     seen: set[str] = set()
     for index, item in enumerate(items):
         if not isinstance(item, dict):
             errors.append(f"item #{index + 1}: not a mapping")
             continue
         try:
-            row = map_item(item)
+            if is_detailed_item(item):
+                row = map_detailed_item(item)
+            else:
+                row = map_item(item)
         except ValueError as exc:
             errors.append(f"item #{index + 1}: {exc}")
             continue
@@ -220,7 +513,15 @@ def apply_ai_enrichment(
 
     ai_used = False
     for start in range(0, len(rows), batch_size):
-        batch = rows[start : start + batch_size]
+        # Les éléments au format détaillé portent déjà leurs propres valeurs :
+        # l'enrichissement IA ne doit pas les écraser.
+        batch = [
+            row
+            for row in rows[start : start + batch_size]
+            if not row.get(INTERNAL_DETAILED)
+        ]
+        if not batch:
+            continue
         context = [
             {
                 "code_element": row["code_element"],

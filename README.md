@@ -103,8 +103,10 @@ Le cahier des charges technique d'origine est conservé dans
 - Import **YAML** (format `bons_a_tirer`, ex. `db/elements_signaletique_hopital.yaml`)
   : parsing déterministe + enrichissement IA optionnel, puis `UPSERT` sur
   `code_element` (création / mise à jour rapportées ligne par ligne).
-- Import depuis **document PDF** (fiche produit, bon à tirer…) : extraction du
-  texte, prompt IA, pré-remplissage de la fiche élément.
+- Import depuis **document PDF** (fiche produit, bon à tirer…) : le PDF est envoyé
+  à l'IA en **pièce jointe** (jamais dans le prompt), la réponse pré-remplit la
+  fiche élément. Chez DeepSeek, le document est déposé sur la Files API
+  (`purpose=rich_layout_recognition`) puis référencé par son `file_id`.
 - Analyse d'une **photo** d'élément par un modèle de vision.
 - **Duplication avec variation** : clone un élément et ses variantes en série
   (ex. « Chambre 101 » … « Chambre 120 »), avec lien de parenté
@@ -406,8 +408,8 @@ Le projet actif est, lui, mémorisé en `localStorage`
 - **Import YAML** : *Importer un fichier YAML*, avec option « enrichissement
   IA ». Un rapport indique le nombre d'éléments créés, mis à jour, les erreurs
   et l'usage effectif de l'IA.
-- **Import PDF** : *Importer un document* — le texte du PDF est analysé par
-  l'IA et la fiche élément est pré-remplie.
+- **Import PDF** : *Importer un document* — le PDF est transmis à l'IA en pièce
+  jointe et la fiche élément est pré-remplie.
 - **Analyse d'image** : une photo d'élément peut être analysée pour pré-remplir
   la fiche.
 - **Duplication avec variation** : bouton *Dupliquer avec variation* sur une

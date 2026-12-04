@@ -82,7 +82,14 @@ def test_analyze_document_normalizes_model_answer(monkeypatch):
             "confiance": 0.8,
         }
     )
-    monkeypatch.setattr(document_ai, "call_model", lambda prompt, config=None: answer)
+    captured: dict[str, object] = {}
+
+    def _fake_call(prompt, config=None, *, attachments=None):
+        captured["prompt"] = prompt
+        captured["attachments"] = attachments
+        return answer
+
+    monkeypatch.setattr(document_ai, "call_model", _fake_call)
 
     from app.services.ai_settings import AiConfig
 
@@ -100,3 +107,13 @@ def test_analyze_document_normalizes_model_answer(monkeypatch):
     assert analysis.hauteur_pose_pmr_mm == 1450
     assert analysis.dimensions_mm == {"largeur_mm": 300, "hauteur_mm": 100}
     assert analysis.provider == "deepseek"
+
+    # Le document est transmis en pièce jointe, pas dans le prompt.
+    attachments = captured["attachments"]
+    assert attachments is not None and len(attachments) == 1
+    assert attachments[0].filename == "fiche.pdf"
+    assert attachments[0].media_type == "application/pdf"
+    assert attachments[0].data.startswith(b"%PDF-")
+    prompt = str(captured["prompt"])
+    assert "Panneau de signalétique" not in prompt
+    assert "fiche.pdf" in prompt

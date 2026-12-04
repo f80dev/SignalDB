@@ -181,3 +181,13 @@ export interface ElementImportReport {
   ai_used: boolean;
   warnings: string[];
 }
+
+export interface ElementDocumentImportError {
+  filename: string;
+  detail: string;
+}
+
+export interface ElementDocumentImportReport {
+  created: ElementSignaletique[];
+  errors: ElementDocumentImportError[];
+}

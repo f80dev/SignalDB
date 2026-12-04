@@ -82,6 +82,9 @@ export class CataloguePageComponent {
     'actions',
   ];
 
+  /** Extensions acceptées pour l'import d'un catalogue (YAML ou JSON). */
+  readonly importExtensions = ['.yaml', '.yml', '.json'];
+
   readonly searchControl = new FormControl('', { nonNullable: true });
   readonly search = signal('');
   readonly categorie = signal('');
@@ -196,6 +199,18 @@ export class CataloguePageComponent {
     this.load();
   }
 
+  /**
+   * Ouvre la fenêtre d'import.
+   *
+   * Deux sources sont proposées :
+   * - « Documents PDF » : un ou plusieurs documents sont analysés par l'IA et
+   *   créent un élément par document ;
+   * - « Catalogue YAML/JSON » : le fichier contient soit une liste
+   *   `bons_a_tirer` (format historique), soit une liste d'éléments de
+   *   signalétique au format détaillé (`code`, `nom`, `categorie`,
+   *   `technique`, `graphisme`, `accessibilite_normes`, `source_pdf`).
+   *   Les deux écritures sont acceptées par le serveur.
+   */
   openImport(): void {
     this.dialog
       .open(ImportDialogComponent, { width: '560px' })
@@ -206,16 +221,25 @@ export class CataloguePageComponent {
         }
         if (selection.source === 'pdf') {
           if (this.aiSettings.settings()?.ai_provider === 'manual') {
-            this.openManualDocumentImport(selection.file);
+            this.openManualDocumentImport(selection.files);
           } else {
-            this.importDocument(selection.file);
+            this.importDocuments(selection.files);
           }
+          return;
+        }
+        if (!this.isSupportedCatalogueFile(selection.files[0])) {
+          this.snackBar.open(
+            'Format de fichier non pris en charge : utilisez un fichier ' +
+              `${this.importExtensions.join(', ')}`,
+            'OK',
+            { duration: 6000 },
+          );
           return;
         }
         this.importing.set(true);
         this.service
           .importYaml(
-            selection.file,
+            selection.files[0],
             selection.useAi,
             this.projectContext.activeProjectId(),
           )
@@ -223,7 +247,10 @@ export class CataloguePageComponent {
             next: (report) => {
               this.report.set(report);
               this.snackBar.open(
-                `Import terminé : ${report.created} créés, ${report.updated} mis à jour`,
+                `Import terminé : ${report.created} créés, ${report.updated} mis à jour` +
+                  (report.errors?.length
+                    ? `, ${report.errors.length} erreur(s)`
+                    : ''),
                 'OK',
                 { duration: 5000 },
               );
@@ -236,30 +263,68 @@ export class CataloguePageComponent {
       });
   }
 
-  /** Analyse le document PDF, crée l'élément et l'ouvre en mode édition. */
-  private importDocument(file: File): void {
+  /** Vérifie que le fichier catalogue a une extension prise en charge. */
+  private isSupportedCatalogueFile(file: File): boolean {
+    const name = (file.name || '').toLowerCase();
+    return this.importExtensions.some((extension) => name.endsWith(extension));
+  }
+
+  /**
+   * Analyse les documents PDF, crée un élément par document et ouvre le
+   * dernier en mode édition.
+   */
+  private importDocuments(files: File[]): void {
+    if (!files.length) {
+      return;
+    }
     this.importing.set(true);
     this.service
-      .importDocument(file, this.projectContext.activeProjectId())
+      .importDocuments(files, this.projectContext.activeProjectId())
       .subscribe({
-      next: (element) => {
-        this.importing.set(false);
-        this.snackBar.open(
-          `Élément ${element.code_element} créé depuis le document`,
-          'OK',
-          { duration: 5000 },
-        );
-        void this.router.navigate(['/catalogue', element.id]);
-      },
-      error: () => this.importing.set(false),
-    });
+        next: (report) => {
+          this.importing.set(false);
+          const created = report.created.length;
+          const errors = report.errors ?? [];
+          this.snackBar.open(
+            `${created} élément(s) créé(s)` +
+              (errors.length ? `, ${errors.length} document(s) en erreur` : ''),
+            'OK',
+            { duration: 5000 },
+          );
+          if (errors.length) {
+            console.warn(
+              'Import de documents : erreurs',
+              errors.map((error) => `${error.filename} : ${error.detail}`),
+            );
+          }
+          this.load();
+          this.refreshCategories();
+          const last = report.created[report.created.length - 1];
+          if (last) {
+            void this.router.navigate(['/catalogue', last.id]);
+          }
+        },
+        error: () => this.importing.set(false),
+      });
   }
 
   /**
    * Mode manuel : récupère le prompt `analyse_element.md`, l'affiche dans la
    * boîte de dialogue puis importe la réponse collée comme fichier YAML.
+   *
+   * Les documents sont traités un par un : la boîte de dialogue est ouverte
+   * pour chaque document, dans l'ordre de sélection.
    */
-  private openManualDocumentImport(file: File): void {
+  private openManualDocumentImport(files: File[]): void {
+    this.importManualDocuments(files, 0);
+  }
+
+  /** Traite les documents restants à partir de l'indice donné. */
+  private importManualDocuments(files: File[], index: number): void {
+    const file = files[index];
+    if (!file) {
+      return;
+    }
     this.importing.set(true);
     this.service.documentPrompt(file).subscribe({
       next: ({ prompt, document_name }) => {
@@ -281,9 +346,17 @@ export class CataloguePageComponent {
           })
           .afterClosed()
           .subscribe((result) => {
+            const isLast = index === files.length - 1;
             if (result?.yaml) {
-              this.importAnalysisYaml(result.yaml, document_name);
+              this.importAnalysisYaml(
+                result.yaml,
+                document_name,
+                () => this.importManualDocuments(files, index + 1),
+                isLast,
+              );
+              return;
             }
+            this.importManualDocuments(files, index + 1);
           });
       },
       error: () => {
@@ -291,12 +364,18 @@ export class CataloguePageComponent {
         this.snackBar.open('Génération du prompt impossible', 'OK', {
           duration: 5000,
         });
+        this.importManualDocuments(files, index + 1);
       },
     });
   }
 
   /** Envoie la réponse de l'IA sous forme de fichier YAML pour créer l'élément. */
-  private importAnalysisYaml(content: string, sourceName: string): void {
+  private importAnalysisYaml(
+    content: string,
+    sourceName: string,
+    onDone?: () => void,
+    navigate = false,
+  ): void {
     const base = sourceName.replace(/\.[^.]+$/, '') || 'element';
     const file = new File([content], `${base}.yaml`, {
       type: 'application/yaml',
@@ -305,24 +384,28 @@ export class CataloguePageComponent {
     this.service
       .importAnalysisYaml(file, this.projectContext.activeProjectId())
       .subscribe({
-      next: (element) => {
-        this.importing.set(false);
-        this.snackBar.open(
-          `Élément ${element.code_element} créé depuis la réponse IA`,
-          'OK',
-          { duration: 5000 },
-        );
-        void this.router.navigate(['/catalogue', element.id]);
-      },
-      error: () => {
-        this.importing.set(false);
-        this.snackBar.open(
-          'Réponse IA illisible : impossible de créer l’élément',
-          'OK',
-          { duration: 6000 },
-        );
-      },
-    });
+        next: (element) => {
+          this.importing.set(false);
+          this.snackBar.open(
+            `Élément ${element.code_element} créé depuis la réponse IA`,
+            'OK',
+            { duration: 5000 },
+          );
+          if (navigate) {
+            void this.router.navigate(['/catalogue', element.id]);
+          }
+          onDone?.();
+        },
+        error: () => {
+          this.importing.set(false);
+          this.snackBar.open(
+            'Réponse IA illisible : impossible de créer l’élément',
+            'OK',
+            { duration: 6000 },
+          );
+          onDone?.();
+        },
+      });
   }
 
   duplicate(element: ElementSignaletique): void {
@@ -370,10 +453,9 @@ export class CataloguePageComponent {
       })
       .afterClosed()
       .subscribe((confirmed) => {
-        if (!confirmed) {
-          return;
+        if (confirmed) {
+          this.deleteElement(element);
         }
-        this.deleteElement(element);
       });
   }
 
