@@ -48,12 +48,13 @@
     }
 
     <div class="filters">
-      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search filter-list">
         <mat-label>Rechercher</mat-label>
         <mat-icon matPrefix>search</mat-icon>
         <input matInput [formControl]="searchControl" placeholder="Code, titre, décoration…" />
       </mat-form-field>
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-list">
         <mat-label>Catégorie</mat-label>
         <mat-select [value]="categorie()" (selectionChange)="setCategorie($event.value)">
           <mat-option [value]="''">Toutes</mat-option>
@@ -62,7 +63,7 @@
           }
         </mat-select>
       </mat-form-field>
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-list">
         <mat-label>Environnement</mat-label>
         <mat-select [value]="environnement()" (selectionChange)="setEnvironnement($event.value)">
           <mat-option [value]="''">Tous</mat-option>

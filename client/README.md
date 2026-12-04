@@ -1,59 +1,54 @@
-# Client
+# Client Angular — SignalDB
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.1.6.
+Frontend **Angular 22 + Angular Material 22** de l'application SignalDB.
 
-## Development server
+> La documentation complète du projet (installation, API, modèle de données,
+> dépannage) se trouve dans le [`README.md` racine](../README.md).
 
-To start a local development server, run:
+## Prérequis
 
-```bash
-ng serve
-```
+- Node.js 20+ (24 testé)
+- npm 10+
+- L'API FastAPI démarrée sur <http://localhost:8000> (voir le README racine)
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
-
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+## Démarrage
 
 ```bash
-ng generate component component-name
+npm install
+npm start
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+- Application : <http://localhost:4200>
+- Le proxy `proxy.conf.json` relaie `/api` et `/static` vers
+  `http://localhost:8000`.
 
-```bash
-ng generate --help
+## Scripts
+
+| Commande | Description |
+| :--- | :--- |
+| `npm start` | Serveur de développement avec rechargement à chaud |
+| `npm run build` | Build de production dans `dist/client` |
+| `npm test` | Tests unitaires (Vitest via `ng test`) |
+| `npm run watch` | Build en mode développement continu |
+
+## Organisation du code
+
+```text
+src/app/
+├── core/          # Services API, modèles TS, guards, intercepteurs, utils
+├── features/      # Écrans : projets, plans, catalogue, implantation, settings, admin, shell
+└── shared/        # Composants réutilisables (loading, empty-state, dialogs…)
 ```
 
-## Building
-sk-80f03505b69943d7bde074fdbc34831c
-To build the project run:
+## Conventions
 
-```bash
-ng build
-```
+- Standalone components, `ChangeDetectionStrategy.OnPush`.
+- État réactif avec les **Signals** (`signal`, `computed`, `effect`).
+- Injection via `inject()`, control flow natif (`@if`, `@for`).
+- Chargement paresseux des routes via `loadComponent`.
+- Thème Material 3.
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+## Documentation de l'API côté client
 
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+Les chemins d'API sont relatifs (`/api/...`) : ne jamais coder d'URL absolue.
+La liste complète des endpoints figure dans le [README racine](../README.md#9-référence-de-lapi-rest).
