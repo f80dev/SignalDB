@@ -89,6 +89,7 @@ class ElementOut(BaseModel):
     ifc_class: str | None = None
     famille_bim_ref: str | None = None
     modele_3d_ref: str | None = None
+    has_modele_3d: bool = False
     created_at: datetime | None = None
     updated_at: datetime | None = None
 
@@ -239,3 +240,13 @@ class ElementImportReport(BaseModel):
     items: list[ElementImportItem] = Field(default_factory=list)
     ai_used: bool = False
     warnings: list[str] = Field(default_factory=list)
+
+
+class ElementModele3D(BaseModel):
+    """Représentation 3D (OBJ) d'un élément de signalétique."""
+
+    element_id: int
+    obj: str
+    palette: dict[str, str] = Field(default_factory=dict)
+    meta: dict[str, Any] = Field(default_factory=dict)
+    has_modele_3d: bool = True

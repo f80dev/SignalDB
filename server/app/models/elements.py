@@ -109,6 +109,15 @@ class ElementSignaletique(Base):
     ifc_class: Mapped[str | None] = mapped_column(String(60), server_default=text("'IfcSignType'"))
     famille_bim_ref: Mapped[str | None] = mapped_column(String(150))
     modele_3d_ref: Mapped[str | None] = mapped_column(String(255))
+    # Représentation 3D au format OBJ : contenu du maillage, palette de
+    # couleurs par pièce et métadonnées de génération (fournisseur, modèle).
+    modele_3d_obj: Mapped[str | None] = mapped_column(Text)
+    modele_3d_palette: Mapped[dict | None] = mapped_column(
+        JSONB, server_default=text("'{}'::jsonb")
+    )
+    modele_3d_meta: Mapped[dict | None] = mapped_column(
+        JSONB, server_default=text("'{}'::jsonb")
+    )
 
     created_at: Mapped[datetime | None] = mapped_column(
         TIMESTAMP(timezone=True), server_default=func.now()

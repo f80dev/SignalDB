@@ -21,6 +21,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import {
   ElementCreatePayload,
   ElementImageAnalysis,
+  ElementModele3DMeta,
   ElementSignaletique,
   ElementUpdate,
   ENVIRONNEMENTS,
@@ -31,11 +32,14 @@ import { ConfirmDialogComponent } from '../../shared/confirm-dialog.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { LoadingComponent } from '../../shared/loading.component';
 import { PageHeaderComponent } from '../../shared/page-header.component';
+import { Element3dDialogComponent } from './element-3d-dialog.component';
+import { Element3dViewerComponent } from './element-3d-viewer.component';
 
 type DimensionsValue = Record<string, unknown> | unknown[] | null;
 
 const ACCEPTED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+const MAX_OBJ_BYTES = 4 * 1024 * 1024;
 
 @Component({
   selector: 'app-element-editor-page',
@@ -53,6 +57,7 @@ const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
     PageHeaderComponent,
     LoadingComponent,
     EmptyStateComponent,
+    Element3dViewerComponent,
   ],
   templateUrl: './element-editor-page.html',
 })
@@ -87,6 +92,12 @@ export class ElementEditorPageComponent {
   readonly visionProvider = signal<string | null>(null);
   readonly filledFields = signal<string[]>([]);
   readonly dragging = signal(false);
+
+  readonly obj3d = signal<string | null>(null);
+  readonly palette3d = signal<Record<string, string> | null>(null);
+  readonly meta3d = signal<ElementModele3DMeta | null>(null);
+  readonly generating3d = signal(false);
+  readonly error3d = signal<string | null>(null);
 
   readonly form = this.fb.group({
     code_element: ['', [Validators.required, Validators.maxLength(60)]],
@@ -155,11 +166,126 @@ export class ElementEditorPageComponent {
         this.element.set(element);
         this.fillForm(element);
         this.loading.set(false);
+        if (element.has_modele_3d) {
+          this.loadModele3d(id);
+        }
       },
       error: () => {
         this.element.set(null);
         this.loading.set(false);
         this.missing.set(true);
+      },
+    });
+  }
+
+  /** Charge la représentation 3D déjà enregistrée pour l'élément. */
+  loadModele3d(id: number): void {
+    this.service.modele3d(id).subscribe({
+      next: (model) => {
+        this.obj3d.set(model.obj);
+        this.palette3d.set(model.palette);
+        this.meta3d.set(model.meta);
+      },
+      error: () => this.obj3d.set(null),
+    });
+  }
+
+  /** Génère la représentation 3D de l'élément avec l'IA. */
+  generateModele3d(): void {
+    const element = this.element();
+    if (!element || this.generating3d()) {
+      return;
+    }
+    this.generating3d.set(true);
+    this.error3d.set(null);
+    this.service.generateModele3d(element.id).subscribe({
+      next: (model) => {
+        this.generating3d.set(false);
+        this.obj3d.set(model.obj);
+        this.palette3d.set(model.palette);
+        this.meta3d.set(model.meta);
+        this.markHasModele3d(true);
+        this.snackBar.open('Représentation 3D générée', 'OK', { duration: 3000 });
+      },
+      error: (error: unknown) => {
+        this.generating3d.set(false);
+        const detail = (error as { error?: { detail?: unknown } })?.error?.detail;
+        this.error3d.set(
+          typeof detail === 'string'
+            ? detail
+            : 'La génération de la représentation 3D a échoué.',
+        );
+      },
+    });
+  }
+
+  /** Marque l'élément courant comme disposant (ou non) d'une représentation 3D. */
+  private markHasModele3d(value: boolean): void {
+    const element = this.element();
+    if (element) {
+      this.element.set({ ...element, has_modele_3d: value });
+    }
+  }
+
+  /** Ouvre la fenêtre de visualisation 3D (grand format). */
+  openModele3d(): void {
+    const element = this.element();
+    if (!element) {
+      return;
+    }
+    this.dialog
+      .open(Element3dDialogComponent, {
+        data: { element, generate: !element.has_modele_3d },
+        width: '860px',
+        maxWidth: '95vw',
+      })
+      .afterClosed()
+      .subscribe(() => this.loadModele3d(element.id));
+  }
+
+  onObjSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) {
+      return;
+    }
+    this.uploadModele3d(file);
+  }
+
+  /** Remplace la représentation 3D par un fichier OBJ fourni manuellement. */
+  uploadModele3d(file: File): void {
+    const element = this.element();
+    if (!element || this.generating3d()) {
+      return;
+    }
+    if (!file.name.toLowerCase().endsWith('.obj')) {
+      this.error3d.set('Format non supporté : utilisez un fichier .obj.');
+      return;
+    }
+    if (file.size > MAX_OBJ_BYTES) {
+      this.error3d.set('Fichier OBJ trop volumineux (4 Mo maximum).');
+      return;
+    }
+    this.generating3d.set(true);
+    this.error3d.set(null);
+    this.service.uploadModele3d(element.id, file).subscribe({
+      next: (model) => {
+        this.generating3d.set(false);
+        this.obj3d.set(model.obj);
+        this.palette3d.set(model.palette);
+        this.meta3d.set(model.meta);
+        this.markHasModele3d(true);
+        this.snackBar.open('Représentation 3D importée', 'OK', { duration: 3000 });
+      },
+      error: (error: unknown) => {
+        this.generating3d.set(false);
+        const detail = (error as { error?: { detail?: unknown } })?.error?.detail;
+        this.error3d.set(
+          typeof detail === 'string'
+            ? detail
+            : "L'import du fichier OBJ a échoué.",
+        );
       },
     });
   }
@@ -549,3 +675,4 @@ export class ElementEditorPageComponent {
     target?.focus();
   }
 }
+

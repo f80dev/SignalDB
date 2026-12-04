@@ -27,7 +27,7 @@ ng generate --help
 ```
 
 ## Building
-
+sk-80f03505b69943d7bde074fdbc34831c
 To build the project run:
 
 ```bash

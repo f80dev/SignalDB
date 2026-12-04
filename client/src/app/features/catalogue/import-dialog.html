@@ -1,0 +1,39 @@
+    <h2 mat-dialog-title>Importer un catalogue</h2>
+    <mat-dialog-content>
+      <mat-button-toggle-group
+        [value]="source()"
+        (change)="onSourceChange($event.value)"
+        aria-label="Type de source à importer"
+      >
+        <mat-button-toggle value="yaml">Catalogue YAML</mat-button-toggle>
+        <mat-button-toggle value="pdf">Document PDF</mat-button-toggle>
+      </mat-button-toggle-group>
+
+      @if (source() === 'yaml') {
+        <p class="text-hint">
+          Le fichier doit contenir une liste <code>bons_a_tirer</code> (format
+          elements_signaletique_hopital.yaml).
+        </p>
+        <input type="file" accept=".yaml,.yml" (change)="onFile($event)" />
+        <mat-slide-toggle [checked]="useAi()" (change)="useAi.set($event.checked)">
+          Enrichissement IA (DeepSeek / Claude)
+        </mat-slide-toggle>
+      } @else {
+        <p class="text-hint">
+          Le document PDF (fiche produit, cahier des charges, bon à tirer…) est
+          analysé par l’IA : les paramètres extraits créent un nouvel élément
+          de signalétique, ouvert immédiatement en mode édition.
+        </p>
+        <input type="file" accept=".pdf,application/pdf" (change)="onFile($event)" />
+      }
+
+      @if (fileName()) {
+        <p class="file">Sélection : {{ fileName() }}</p>
+      }
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      <button mat-button (click)="ref.close()">Annuler</button>
+      <button mat-flat-button [disabled]="!file()" (click)="submit()">
+        {{ source() === 'pdf' ? 'Analyser et créer' : 'Importer' }}
+      </button>
+    </mat-dialog-actions>

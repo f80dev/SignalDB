@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { HttpErrorResponse } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -11,7 +12,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 import {
   ElementImportReport,
@@ -19,12 +20,14 @@ import {
   ENVIRONNEMENTS,
 } from '../../core/models';
 import { ElementsService } from '../../core/services/elements.service';
+import { SettingsService } from '../../core/services/settings.service';
 import { ConfirmDialogComponent } from '../../shared/confirm-dialog.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { LoadingComponent } from '../../shared/loading.component';
 import { PageHeaderComponent } from '../../shared/page-header.component';
+import { Element3dDialogComponent } from './element-3d-dialog.component';
 import { ElementDuplicateDialogComponent } from './element-duplicate-dialog.component';
-import { ImportYamlDialogComponent } from './import-yaml-dialog.component';
+import { ImportDialogComponent } from './import-dialog.component';
 
 @Component({
   selector: 'app-catalogue-page',
@@ -51,6 +54,8 @@ export class CataloguePageComponent {
   private readonly service = inject(ElementsService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly router = inject(Router);
+  private readonly settings = inject(SettingsService);
 
   readonly environnements = ENVIRONNEMENTS;
   readonly columns = [
@@ -141,10 +146,14 @@ export class CataloguePageComponent {
 
   openImport(): void {
     this.dialog
-      .open(ImportYamlDialogComponent, { width: '560px' })
+      .open(ImportDialogComponent, { width: '560px' })
       .afterClosed()
       .subscribe((selection) => {
         if (!selection) {
+          return;
+        }
+        if (selection.source === 'pdf') {
+          this.importDocument(selection.file);
           return;
         }
         this.importing.set(true);
@@ -163,6 +172,23 @@ export class CataloguePageComponent {
           error: () => this.importing.set(false),
         });
       });
+  }
+
+  /** Analyse le document PDF, crée l'élément et l'ouvre en mode édition. */
+  private importDocument(file: File): void {
+    this.importing.set(true);
+    this.service.importDocument(file).subscribe({
+      next: (element) => {
+        this.importing.set(false);
+        this.snackBar.open(
+          `Élément ${element.code_element} créé depuis le document`,
+          'OK',
+          { duration: 5000 },
+        );
+        void this.router.navigate(['/catalogue', element.id]);
+      },
+      error: () => this.importing.set(false),
+    });
   }
 
   duplicate(element: ElementSignaletique): void {
@@ -184,7 +210,23 @@ export class CataloguePageComponent {
       });
   }
 
+  /** Ouvre la fenêtre de visualisation 3D de l'élément. */
+  view3d(element: ElementSignaletique): void {
+    this.dialog
+      .open(Element3dDialogComponent, {
+        data: { element, generate: !element.has_modele_3d },
+        width: '860px',
+        maxWidth: '95vw',
+      })
+      .afterClosed()
+      .subscribe(() => this.load());
+  }
+
   remove(element: ElementSignaletique): void {
+    if (!this.settings.confirmDelete()) {
+      this.deleteElement(element);
+      return;
+    }
     this.dialog
       .open(ConfirmDialogComponent, {
         data: {
@@ -197,11 +239,52 @@ export class CataloguePageComponent {
         if (!confirmed) {
           return;
         }
-        this.service.delete(element.id).subscribe(() => {
-          this.snackBar.open('Élément supprimé', 'OK', { duration: 3000 });
-          this.load();
-          this.refreshCategories();
-        });
+        this.deleteElement(element);
+      });
+  }
+
+  private deleteElement(element: ElementSignaletique, force = false): void {
+    this.service.delete(element.id, force).subscribe({
+      next: () => {
+        this.snackBar.open('Élément supprimé', 'OK', { duration: 3000 });
+        this.load();
+        this.refreshCategories();
+      },
+      error: (error: HttpErrorResponse) => {
+        if (error.status === 409 && !force) {
+          this.confirmForceDelete(element, error);
+        }
+        // Les autres erreurs sont déjà signalées par l'intercepteur global.
+      },
+    });
+  }
+
+  /**
+   * L'élément est utilisé par des implantations : on propose de les
+   * supprimer avec l'élément (suppression forcée).
+   */
+  private confirmForceDelete(
+    element: ElementSignaletique,
+    error: HttpErrorResponse,
+  ): void {
+    const detail = error.error?.detail as
+      | { conflicts?: string[] }
+      | undefined;
+    const conflicts = Array.isArray(detail?.conflicts) ? detail.conflicts : [];
+    const count = conflicts.length;
+    const message =
+      `L'élément ${element.code_element} est utilisé par ` +
+      (count > 0 ? `${count} implantation(s) (${conflicts.join(', ')})` : 'des implantations') +
+      '. Supprimer aussi ces implantations ?';
+    this.dialog
+      .open(ConfirmDialogComponent, {
+        data: { message, confirmLabel: 'Supprimer tout' },
+      })
+      .afterClosed()
+      .subscribe((confirmed) => {
+        if (confirmed) {
+          this.deleteElement(element, true);
+        }
       });
   }
 }

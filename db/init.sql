@@ -64,10 +64,18 @@ CREATE TABLE IF NOT EXISTS elements_signaletique (
     ifc_class                   VARCHAR(60)  DEFAULT 'IfcSignType',
     famille_bim_ref             VARCHAR(150),
     modele_3d_ref               VARCHAR(255),
+    modele_3d_obj               TEXT,                           -- Maillage 3D au format OBJ
+    modele_3d_palette           JSONB        DEFAULT '{}'::jsonb, -- Couleur par pièce
+    modele_3d_meta              JSONB        DEFAULT '{}'::jsonb, -- Fournisseur, modèle, notes
 
     created_at                  TIMESTAMPTZ  DEFAULT NOW(),
     updated_at                  TIMESTAMPTZ  DEFAULT NOW()
     );
+
+-- Ajout rétrocompatible des colonnes 3D sur une base déjà existante
+ALTER TABLE elements_signaletique ADD COLUMN IF NOT EXISTS modele_3d_obj TEXT;
+ALTER TABLE elements_signaletique ADD COLUMN IF NOT EXISTS modele_3d_palette JSONB DEFAULT '{}'::jsonb;
+ALTER TABLE elements_signaletique ADD COLUMN IF NOT EXISTS modele_3d_meta JSONB DEFAULT '{}'::jsonb;
 
 -- 2. PROJETS (ÉTABLISSEMENT, CLIENT, CHARTE GRAPHIQUE)
 CREATE TABLE IF NOT EXISTS projets (

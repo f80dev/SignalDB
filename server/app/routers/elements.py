@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, aliased
+from sqlalchemy.orm import Session, aliased, defer
 
 import yaml
 
@@ -15,6 +18,7 @@ from app.schemas.elements import (
     ElementDuplicateRequest,
     ElementImageAnalysis,
     ElementImportReport,
+    ElementModele3D,
     ElementOut,
     ElementPage,
     ElementUpdate,
@@ -22,16 +26,19 @@ from app.schemas.elements import (
 from app.services import ai_settings, yaml_service
 from app.services.ai_service import build_enricher
 from app.services.duplication import build_duplicates
+from app.services.document_ai import DocumentAnalysisError, analyze_document
 from app.services.element_vision import (
     VisionError,
     VisionNotConfigured,
     analyze_image,
     resolve_provider,
 )
+from app.services.modele_3d import Modele3DError, generate_modele_3d
 
 router = APIRouter(tags=["elements"])
 
 MAX_YAML_BYTES = settings.max_yaml_mb * 1024 * 1024
+MAX_OBJ_BYTES = 4 * 1024 * 1024
 
 
 def get_element_or_404(db: Session, element_id: int) -> ElementSignaletique:
@@ -41,9 +48,16 @@ def get_element_or_404(db: Session, element_id: int) -> ElementSignaletique:
     return element
 
 
-def _to_out(element: ElementSignaletique, parent_code: str | None) -> ElementOut:
+def _to_out(
+    element: ElementSignaletique,
+    parent_code: str | None,
+    has_modele_3d: bool | None = None,
+) -> ElementOut:
     out = ElementOut.model_validate(element)
     out.parent_code_element = parent_code
+    if has_modele_3d is None:
+        has_modele_3d = bool(element.modele_3d_obj)
+    out.has_modele_3d = has_modele_3d
     return out
 
 
@@ -79,9 +93,16 @@ def list_elements(
     db: Session = Depends(get_db),
 ) -> ElementPage:
     parent = aliased(ElementSignaletique)
+    # Le maillage OBJ est volumineux : on ne le charge pas dans les listes,
+    # seule la présence du modèle est exposée.
     statement = (
-        select(ElementSignaletique, parent.code_element)
+        select(
+            ElementSignaletique,
+            parent.code_element,
+            ElementSignaletique.modele_3d_obj.is_not(None).label("has_3d"),
+        )
         .outerjoin(parent, ElementSignaletique.parent_element_id == parent.id)
+        .options(defer(ElementSignaletique.modele_3d_obj))
         .order_by(ElementSignaletique.code_element)
     )
     count_statement = select(func.count()).select_from(ElementSignaletique)
@@ -97,7 +118,10 @@ def list_elements(
     rows = db.execute(
         statement.offset((page - 1) * page_size).limit(page_size)
     ).all()
-    items = [_to_out(element, parent_code) for element, parent_code in rows]
+    items = [
+        _to_out(element, parent_code, bool(has_3d))
+        for element, parent_code, has_3d in rows
+    ]
     return ElementPage(items=items, total=total, page=page, page_size=page_size)
 
 
@@ -176,17 +200,35 @@ def update_element(
     status_code=status.HTTP_204_NO_CONTENT,
     response_model=None,
 )
-def delete_element(element_id: int, db: Session = Depends(get_db)) -> None:
+def delete_element(
+    element_id: int,
+    force: bool = Query(
+        False, description="Supprime également les implantations qui référencent l'élément"
+    ),
+    db: Session = Depends(get_db),
+) -> None:
     element = get_element_or_404(db, element_id)
-    referenced = db.scalar(
-        select(func.count())
-        .select_from(Implantation)
+    referencing = db.execute(
+        select(Implantation.id, Implantation.code_implantation)
         .where(Implantation.element_id == element_id)
-    )
-    if referenced:
+    ).all()
+    if referencing and not force:
         raise HTTPException(
-            status_code=409, detail="element referenced by implantations"
+            status_code=409,
+            detail={
+                "message": (
+                    f"Élément référencé par {len(referencing)} implantation(s) : "
+                    "supprimez-les ou confirmez la suppression forcee."
+                ),
+                "conflicts": [code for _, code in referencing],
+            },
         )
+    for implantation_id, _code in referencing:
+        implantation = db.get(Implantation, implantation_id)
+        if implantation is not None:
+            db.delete(implantation)
+    # Les implantations doivent partir avant l'élément (FK RESTRICT).
+    db.flush()
     db.delete(element)
     db.commit()
 
@@ -207,6 +249,90 @@ def analyze_element_image(file: UploadFile = File(...)) -> ElementImageAnalysis:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except VisionError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+def _slug_code(value: str) -> str:
+    """Normalise un libellé en code d'élément (majuscules, sans accent)."""
+    cleaned = re.sub(r"[^A-Za-z0-9]+", "_", value or "").strip("_").upper()
+    return cleaned[:60] or "ELEMENT"
+
+
+def _unique_code(db: Session, code: str) -> str:
+    """Renvoie un `code_element` libre dans le catalogue."""
+    candidate = code
+    index = 2
+    while db.scalar(
+        select(func.count())
+        .select_from(ElementSignaletique)
+        .where(ElementSignaletique.code_element == candidate)
+    ):
+        suffix = f"_{index}"
+        candidate = f"{code[: 60 - len(suffix)]}{suffix}"
+        index += 1
+    return candidate
+
+
+@router.post("/elements/import-document", response_model=ElementOut, status_code=status.HTTP_201_CREATED)
+def import_document(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+) -> ElementOut:
+    """Analyse un document PDF et crée l'élément de signalétique correspondant.
+
+    Le document est analysé par l'IA (prompt `app/analyse_element.md`) ; les
+    paramètres extraits servent à créer l'élément, que le client ouvre ensuite
+    immédiatement en mode édition.
+    """
+    filename = (file.filename or "").strip()
+    if not filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=400, detail="only .pdf files are accepted")
+
+    max_bytes = max(1, settings.max_pdf_mb) * 1024 * 1024
+    content = file.file.read(max_bytes + 1)
+    if len(content) > max_bytes:
+        raise HTTPException(
+            status_code=413,
+            detail=f"PDF exceeds maximum size of {settings.max_pdf_mb} MB",
+        )
+    if not content.startswith(b"%PDF-"):
+        raise HTTPException(status_code=400, detail="invalid PDF file")
+
+    try:
+        analysis = analyze_document(
+            content, filename, max_pages=max(1, settings.max_pdf_pages)
+        )
+    except DocumentAnalysisError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    stem = Path(filename).stem
+    code_element = _unique_code(db, _slug_code(analysis.code_element or stem))
+    titre = (analysis.titre or stem).strip()[:255] or stem[:255]
+    categorie = (analysis.categorie or "Signalétique").strip()[:120] or "Signalétique"
+
+    element = ElementSignaletique(
+        code_element=code_element,
+        code_support=analysis.code_support,
+        categorie=categorie,
+        titre=titre,
+        support_materiau=analysis.support_materiau,
+        decoration_standard=analysis.decoration_standard,
+        typographie_standard=analysis.typographie_standard,
+        fixation_standard=analysis.fixation_standard,
+        environnement=analysis.environnement,
+        mode_pose=analysis.mode_pose,
+        nombre_faces=analysis.nombre_faces,
+        hauteur_pose_pmr_mm=analysis.hauteur_pose_pmr_mm,
+        dimensions_mm=analysis.dimensions_mm,
+        est_modulable=analysis.est_modulable,
+    )
+    db.add(element)
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="code_element already exists") from exc
+    db.refresh(element)
+    return _to_out(element, None)
 
 
 @router.post("/elements/import-yaml", response_model=ElementImportReport)
@@ -259,6 +385,124 @@ def import_yaml(
         ai_used=ai_used,
         warnings=warnings,
     )
+
+
+@router.get("/elements/{element_id}/modele-3d", response_model=ElementModele3D)
+def get_element_modele_3d(
+    element_id: int, db: Session = Depends(get_db)
+) -> ElementModele3D:
+    """Renvoie la représentation 3D (OBJ) enregistrée pour l'élément."""
+    element = get_element_or_404(db, element_id)
+    if not element.modele_3d_obj:
+        raise HTTPException(status_code=404, detail="no 3D model for this element")
+    return ElementModele3D(
+        element_id=element.id,
+        obj=element.modele_3d_obj,
+        palette=dict(element.modele_3d_palette or {}),
+        meta=dict(element.modele_3d_meta or {}),
+    )
+
+
+@router.post("/elements/{element_id}/modele-3d", response_model=ElementModele3D)
+def generate_element_modele_3d(
+    element_id: int, db: Session = Depends(get_db)
+) -> ElementModele3D:
+    """Génère la représentation 3D de l'élément avec l'IA et l'enregistre."""
+    element = get_element_or_404(db, element_id)
+    try:
+        result = generate_modele_3d(element)
+    except Modele3DError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    element.modele_3d_obj = result["obj"]
+    element.modele_3d_palette = result["palette"]
+    element.modele_3d_meta = {
+        "provider": result.get("provider"),
+        "model": result.get("model"),
+        "notes": result.get("notes") or [],
+        "pieces": [
+            {
+                "nom": part["nom"],
+                "couleur": part["couleur"],
+                "largeur_mm": part["largeur_mm"],
+                "hauteur_mm": part["hauteur_mm"],
+                "profondeur_mm": part["profondeur_mm"],
+            }
+            for part in result.get("parts") or []
+        ],
+    }
+    element.updated_at = func.now()
+    db.commit()
+    db.refresh(element)
+
+    return ElementModele3D(
+        element_id=element.id,
+        obj=element.modele_3d_obj,
+        palette=dict(element.modele_3d_palette or {}),
+        meta=dict(element.modele_3d_meta or {}),
+    )
+
+
+@router.post("/elements/{element_id}/modele-3d/upload", response_model=ElementModele3D)
+def upload_element_modele_3d(
+    element_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+) -> ElementModele3D:
+    """Remplace la représentation 3D par un fichier OBJ fourni manuellement."""
+    element = get_element_or_404(db, element_id)
+    filename = (file.filename or "").strip()
+    if not filename.lower().endswith(".obj"):
+        raise HTTPException(status_code=400, detail="only .obj files are accepted")
+
+    content = file.file.read(MAX_OBJ_BYTES + 1)
+    if len(content) > MAX_OBJ_BYTES:
+        raise HTTPException(status_code=413, detail="OBJ file is too large")
+    try:
+        obj = content.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise HTTPException(status_code=400, detail="invalid OBJ file") from exc
+    if "v " not in obj or "f " not in obj:
+        raise HTTPException(status_code=422, detail="OBJ file without vertices or faces")
+
+    element.modele_3d_obj = obj
+    element.modele_3d_palette = {
+        "modele_3d_ref": element.modele_3d_ref or "",
+    }
+    element.modele_3d_meta = {
+        "source": "upload",
+        "filename": filename[:255],
+        "provider": None,
+        "model": None,
+        "notes": [],
+    }
+    element.updated_at = func.now()
+    db.commit()
+    db.refresh(element)
+
+    return ElementModele3D(
+        element_id=element.id,
+        obj=element.modele_3d_obj,
+        palette=dict(element.modele_3d_palette or {}),
+        meta=dict(element.modele_3d_meta or {}),
+    )
+
+
+@router.delete(
+    "/elements/{element_id}/modele-3d",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_model=None,
+)
+def delete_element_modele_3d(
+    element_id: int, db: Session = Depends(get_db)
+) -> None:
+    """Supprime la représentation 3D de l'élément."""
+    element = get_element_or_404(db, element_id)
+    element.modele_3d_obj = None
+    element.modele_3d_palette = {}
+    element.modele_3d_meta = {}
+    element.updated_at = func.now()
+    db.commit()
 
 
 @router.post("/elements/{element_id}/duplicate", response_model=list[ElementOut])

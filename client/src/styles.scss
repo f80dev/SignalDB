@@ -888,6 +888,28 @@ app-element-editor-page .element-error {
   font: var(--mat-sys-body-small);
 }
 
+app-element-editor-page .element-3d {
+  height: 420px;
+  margin: 12px 0 16px;
+}
+
+app-element-editor-page .element-3d__upload {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  height: 36px;
+  border-radius: 18px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  font: var(--mat-sys-label-large);
+  color: var(--mat-sys-on-surface-variant);
+  cursor: pointer;
+}
+
+app-element-editor-page .element-3d__upload:hover {
+  background: var(--mat-sys-surface-container-high);
+}
+
 app-element-editor-page .element-meta {
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: 12px;

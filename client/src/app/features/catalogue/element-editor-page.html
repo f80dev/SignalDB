@@ -14,6 +14,15 @@
         <button
           mat-stroked-button
           type="button"
+          [disabled]="generating3d()"
+          (click)="openModele3d()"
+        >
+          <mat-icon>view_in_ar</mat-icon>
+          3D
+        </button>
+        <button
+          mat-stroked-button
+          type="button"
           [disabled]="!dirty() || saving()"
           (click)="revert()"
         >
@@ -377,6 +386,60 @@
               Élément modulable
             </mat-checkbox>
           </div>
+        </fieldset>
+
+        <fieldset class="element-fieldset">
+          <legend>Représentation 3D</legend>
+          <div class="element-vision__actions">
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="generating3d()"
+              (click)="generateModele3d()"
+            >
+              <mat-icon>view_in_ar</mat-icon>
+              {{ obj3d() ? 'Régénérer le modèle 3D' : 'Générer le modèle 3D (IA)' }}
+            </button>
+            @if (obj3d()) {
+              <button mat-stroked-button type="button" (click)="openModele3d()">
+                <mat-icon>open_in_full</mat-icon>
+                Ouvrir en grand
+              </button>
+            }
+            <input
+              #objInput
+              id="element-obj-input"
+              class="visually-hidden"
+              type="file"
+              accept=".obj"
+              (change)="onObjSelected($event)"
+            />
+            <label class="element-3d__upload" for="element-obj-input">
+              <mat-icon aria-hidden="true">upload_file</mat-icon>
+              Importer un .obj
+            </label>
+          </div>
+
+          @if (generating3d()) {
+            <mat-progress-bar mode="indeterminate" />
+            <p class="text-hint">Construction de la représentation 3D par l’IA…</p>
+          } @else if (error3d(); as error) {
+            <p class="element-error" role="alert">{{ error }}</p>
+          }
+
+          @if (obj3d()) {
+            <div class="element-3d">
+              <app-element-3d-viewer
+                [obj]="obj3d()"
+                [palette]="palette3d()"
+              />
+            </div>
+          } @else {
+            <p class="text-hint">
+              Aucune représentation 3D : le bouton ci-dessus demande à l’IA de
+              construire le maillage à partir des caractéristiques de l’élément.
+            </p>
+          }
         </fieldset>
 
         <fieldset class="element-fieldset">

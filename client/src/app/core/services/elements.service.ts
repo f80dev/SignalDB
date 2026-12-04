@@ -7,6 +7,7 @@ import {
   ElementFilters,
   ElementImageAnalysis,
   ElementImportReport,
+  ElementModele3D,
   ElementPage,
   ElementSignaletique,
   ElementUpdate,
@@ -58,8 +59,14 @@ export class ElementsService {
     return this.http.patch<ElementSignaletique>(`${this.base}/${id}`, payload);
   }
 
-  delete(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.base}/${id}`);
+  /**
+   * Supprime un élément. `force` supprime aussi les implantations qui le
+   * référencent (le serveur refuse la suppression sinon, en 409).
+   */
+  delete(id: number, force = false): Observable<void> {
+    return this.http.delete<void>(`${this.base}/${id}`, {
+      params: { force },
+    });
   }
 
   importYaml(file: File, useAi: boolean): Observable<ElementImportReport> {
@@ -72,6 +79,13 @@ export class ElementsService {
     );
   }
 
+  /** Analyse un document PDF par l'IA et crée l'élément de signalétique correspondant. */
+  importDocument(file: File): Observable<ElementSignaletique> {
+    const form = new FormData();
+    form.append('file', file);
+    return this.http.post<ElementSignaletique>(`${this.base}/import-document`, form);
+  }
+
   duplicate(
     id: number,
     payload: ElementDuplicatePayload,
@@ -80,5 +94,30 @@ export class ElementsService {
       `${this.base}/${id}/duplicate`,
       payload,
     );
+  }
+
+  /** Représentation 3D (OBJ) déjà enregistrée pour l'élément. */
+  modele3d(id: number): Observable<ElementModele3D> {
+    return this.http.get<ElementModele3D>(`${this.base}/${id}/modele-3d`);
+  }
+
+  /** Génère la représentation 3D de l'élément avec l'IA. */
+  generateModele3d(id: number): Observable<ElementModele3D> {
+    return this.http.post<ElementModele3D>(`${this.base}/${id}/modele-3d`, {});
+  }
+
+  /** Remplace la représentation 3D par un fichier OBJ fourni manuellement. */
+  uploadModele3d(id: number, file: File): Observable<ElementModele3D> {
+    const form = new FormData();
+    form.append('file', file);
+    return this.http.post<ElementModele3D>(
+      `${this.base}/${id}/modele-3d/upload`,
+      form,
+    );
+  }
+
+  /** Supprime la représentation 3D de l'élément. */
+  deleteModele3d(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/${id}/modele-3d`);
   }
 }

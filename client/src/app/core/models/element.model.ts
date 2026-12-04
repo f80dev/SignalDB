@@ -44,8 +44,29 @@ export interface ElementSignaletique {
   hauteur_pose_pmr_mm?: number | null;
   est_modulable?: boolean | null;
   prix_unitaire_ref_ht?: number | null;
+  has_modele_3d?: boolean;
   created_at?: string | null;
   updated_at?: string | null;
+}
+
+/** Représentation 3D (OBJ) d'un élément de signalétique. */
+export interface ElementModele3D {
+  element_id: number;
+  obj: string;
+  palette: Record<string, string>;
+  meta: ElementModele3DMeta;
+  has_modele_3d: boolean;
+}
+
+/** Métadonnées de génération de la représentation 3D. */
+export interface ElementModele3DMeta {
+  provider?: string | null;
+  model?: string | null;
+  source?: string | null;
+  filename?: string | null;
+  notes?: string[];
+  pieces?: unknown[];
+  [key: string]: unknown;
 }
 
 export interface ElementFilters {

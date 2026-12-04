@@ -126,6 +126,14 @@
               >
                 <mat-icon>edit</mat-icon>
               </a>
+              <button
+                mat-icon-button
+                matTooltip="Visualisation 3D"
+                (click)="view3d(element)"
+                [attr.aria-label]="'Visualiser en 3D l’élément ' + element.code_element"
+              >
+                <mat-icon>view_in_ar</mat-icon>
+              </button>
               <button mat-icon-button matTooltip="Dupliquer avec variation" (click)="duplicate(element)">
                 <mat-icon>content_copy</mat-icon>
               </button>
