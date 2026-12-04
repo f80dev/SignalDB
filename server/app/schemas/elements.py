@@ -250,3 +250,15 @@ class ElementModele3D(BaseModel):
     palette: dict[str, str] = Field(default_factory=dict)
     meta: dict[str, Any] = Field(default_factory=dict)
     has_modele_3d: bool = True
+
+
+class ElementModele3DPrompt(BaseModel):
+    """Prompt `gen_3d.md` à copier pour générer un modèle 3D (mode manuel)."""
+
+    prompt: str
+
+
+class ElementModele3DApply(BaseModel):
+    """Réponse brute d'un modèle (copiée / collée) à convertir en 3D."""
+
+    response: str = Field(min_length=1)

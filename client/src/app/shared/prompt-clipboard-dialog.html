@@ -1,0 +1,76 @@
+<h2 mat-dialog-title>{{ data.title ?? 'Prompt IA (copier / coller)' }}</h2>
+<mat-dialog-content class="prompt-clipboard">
+  @if (engineLabel()) {
+    <p class="text-hint">
+      Moteur IA à lancer :
+      <strong>{{ engineLabel() }}</strong>
+      @if (engineModel()) {
+        ({{ engineModel() }})
+      }
+      — il s'ouvre automatiquement dès que le prompt est copié.
+    </p>
+  }
+  <p class="text-hint">
+    {{
+      data.instructions ??
+        "Copiez ce prompt, collez-le dans DeepSeek ou Claude, puis collez la réponse ci-dessous."
+    }}
+  </p>
+
+  <pre class="prompt-text">{{ data.prompt }}</pre>
+
+  <div class="prompt-actions">
+    <button mat-stroked-button type="button" (click)="copyPrompt()">
+      <mat-icon>content_copy</mat-icon>
+      Copier le prompt
+    </button>
+    @if (engineUrl()) {
+      <button mat-stroked-button type="button" (click)="launchEngine()">
+        <mat-icon>rocket_launch</mat-icon>
+        Ouvrir {{ engineLabel() }}
+      </button>
+    }
+    @if (copied()) {
+      <span class="status">Prompt copié dans le presse-papier</span>
+    }
+    @if (engineBlocked()) {
+      <span class="status status--error"
+        >Ouverture automatique bloquée par le navigateur : utilisez le bouton
+        « Ouvrir {{ engineLabel() }} ».</span
+      >
+    }
+    @if (data.planUrl) {
+      <a class="plan-link" [href]="data.planUrl" target="_blank" rel="noopener">
+        Ouvrir l'image du plan{{ data.planCode ? ' (' + data.planCode + ')' : '' }}
+      </a>
+    }
+  </div>
+
+  <div class="response-head">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="response-field">
+      <mat-label>{{ data.responseLabel ?? "Réponse YAML de l'IA" }}</mat-label>
+      <textarea
+        matInput
+        rows="8"
+        [ngModel]="response()"
+        (ngModelChange)="response.set($event); pasted.set(false); pasteError.set(false)"
+      ></textarea>
+    </mat-form-field>
+    <button mat-stroked-button type="button" (click)="pasteResponse()">
+      <mat-icon>content_paste</mat-icon>
+      Coller depuis le presse-papier
+    </button>
+    @if (pasted()) {
+      <span class="status">Contenu collé depuis le presse-papier</span>
+    } @else if (pasteError()) {
+      <span class="status status--error">Presse-papier vide ou inaccessible : collez le texte manuellement.</span>
+    }
+  </div>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button (click)="ref.close()">Annuler</button>
+  <button mat-flat-button color="primary" [disabled]="!response().trim()" (click)="apply()">
+    <mat-icon>check</mat-icon>
+    Appliquer la réponse
+  </button>
+</mat-dialog-actions>

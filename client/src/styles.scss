@@ -804,6 +804,25 @@ app-element-editor-page .element-vision__preview figcaption {
   white-space: nowrap;
 }
 
+app-element-editor-page .element-document__file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 320px;
+  padding: 12px 16px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 12px;
+  background: var(--mat-sys-surface);
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+app-element-editor-page .element-document__file span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 app-element-editor-page .element-vision__actions {
   display: flex;
   flex-wrap: wrap;
@@ -1326,39 +1345,6 @@ app-implantation-page {
     align-items: center;
   }
 
-  .right .ai-manual {
-    margin: 0 14px 8px;
-    padding: 8px 10px;
-    border: 1px solid var(--mat-sys-outline-variant);
-    border-radius: 10px;
-    background: var(--mat-sys-surface);
-    font-size: 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .ai-prompt-text {
-    max-height: 180px;
-    overflow: auto;
-    padding: 8px;
-    border-radius: 8px;
-    background: var(--mat-sys-surface-container-highest);
-    white-space: pre-wrap;
-    word-break: break-word;
-    font-size: 11px;
-    margin: 0;
-  }
-
-  .ai-plan-link {
-    color: var(--mat-sys-primary);
-    font-size: 12px;
-  }
-
-  .ai-yaml-field {
-    width: 100%;
-  }
-
   .implantation-list {
     display: flex;
     flex-direction: column;
@@ -1547,10 +1533,8 @@ app-implantation-page {
   align-items: stretch;
 }
 
-.ai-providers {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+.ai-provider-select {
+  max-width: 420px;
   margin: 12px 0 4px;
 }
 
@@ -1565,6 +1549,16 @@ app-implantation-page {
   display: flex;
   justify-content: flex-end;
   margin-top: 16px;
+}
+
+.ai-manual-engine {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ai-manual-engine__label {
+  font-weight: 600;
 }
 
 /* ==========================================================================
@@ -1664,3 +1658,56 @@ app-implantation-page {
   color: var(--mat-sys-on-surface-variant);
 }
 
+
+/* --- Boîte de dialogue prompt IA (copier / coller) --- */
+.prompt-clipboard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.prompt-clipboard .prompt-text {
+  max-height: 240px;
+  overflow: auto;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--mat-sys-surface-container-highest);
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--mat-sys-typeface-mono, monospace);
+  font-size: 11px;
+  margin: 0;
+}
+
+.prompt-clipboard .prompt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.prompt-clipboard .plan-link {
+  color: var(--mat-sys-primary);
+  font-size: 12px;
+}
+
+.prompt-clipboard .response-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.prompt-clipboard .response-field {
+  width: 100%;
+}
+
+.prompt-clipboard .status {
+  color: var(--mat-sys-primary);
+  font-size: 12px;
+}
+
+.prompt-clipboard .status--error {
+  color: var(--mat-sys-error);
+}

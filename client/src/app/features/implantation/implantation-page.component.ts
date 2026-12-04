@@ -23,7 +23,6 @@ import { ActivatedRoute } from '@angular/router';
 import {
   ElementSignaletique,
   Implantation,
-  ImplantationAiPrompt,
   ImplantationAiReport,
   Plan,
   Statut,
@@ -41,6 +40,10 @@ import { SettingsService } from '../../core/services/settings.service';
 import { ConfirmDialogComponent } from '../../shared/confirm-dialog.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { LoadingComponent } from '../../shared/loading.component';
+import {
+  PromptClipboardDialogComponent,
+  PromptClipboardDialogData,
+} from '../../shared/prompt-clipboard-dialog.component';
 
 interface Draft {
   code_implantation: string;
@@ -106,10 +109,6 @@ export class ImplantationPageComponent implements AfterViewInit {
   readonly aiAllowedElementIds = signal<Set<number>>(new Set<number>());
   /** Fournisseur IA actif (deepseek, claude ou manual). */
   readonly aiProvider = signal<'deepseek' | 'claude' | 'manual'>('deepseek');
-  /** Prompt prêt à être copié (mode manuel). */
-  readonly aiPrompt = signal<ImplantationAiPrompt | null>(null);
-  /** Réponse YAML collée par l'utilisateur (mode manuel). */
-  readonly aiManualYaml = signal('');
   readonly aiApplying = signal(false);
   /** Vrai une fois le plan chargé (clé de stockage de la sélection IA). */
   private planLoaded = false;
@@ -728,7 +727,7 @@ export class ImplantationPageComponent implements AfterViewInit {
   /** Infobulle du bouton de positionnement IA. */
   aiButtonTooltip(): string {
     if (this.isManualAi()) {
-      return "Copier le prompt dans le presse-papier pour l'utiliser dans DeepSeek ou Claude";
+      return 'Ouvrir la boîte de dialogue du prompt à copier dans DeepSeek ou Claude';
     }
     if (this.aiAllowedCount() === 0) {
       return 'Cochez au moins un élément du catalogue pour lancer le positionnement IA';
@@ -742,7 +741,7 @@ export class ImplantationPageComponent implements AfterViewInit {
       return;
     }
     if (this.isManualAi()) {
-      this.copyAiPrompt();
+      this.openManualAiDialog();
       return;
     }
     const allowedIds = Array.from(this.aiAllowedElementIds());
@@ -791,8 +790,11 @@ export class ImplantationPageComponent implements AfterViewInit {
     return ids.length ? ids : undefined;
   }
 
-  /** Récupère le prompt côté serveur et le copie dans le presse-papier. */
-  copyAiPrompt(): void {
+  /**
+   * Mode manuel : récupère le prompt côté serveur, l'affiche dans une boîte de
+   * dialogue (copie + collage depuis le presse-papier) puis applique la réponse.
+   */
+  openManualAiDialog(): void {
     const plan = this.plan();
     if (!plan || this.aiGenerating()) {
       return;
@@ -806,17 +808,24 @@ export class ImplantationPageComponent implements AfterViewInit {
       })
       .subscribe({
         next: (prompt) => {
-          this.aiPrompt.set(prompt);
           this.aiGenerating.set(false);
-          void this.clipboard.copy(prompt.prompt).then((copied) => {
-            this.snackBar.open(
-              copied
-                ? 'Prompt copié dans le presse-papier'
-                : 'Prompt généré : copie-le manuellement',
-              'OK',
-              { duration: 5000 },
-            );
-          });
+          const data: PromptClipboardDialogData = {
+            prompt: prompt.prompt,
+            planUrl: prompt.plan_url,
+            planCode: prompt.plan_code,
+          };
+          this.dialog
+            .open(PromptClipboardDialogComponent, {
+              data,
+              width: '760px',
+              maxWidth: '95vw',
+            })
+            .afterClosed()
+            .subscribe((result) => {
+              if (result?.yaml) {
+                this.applyManualAi(result.yaml);
+              }
+            });
         },
         error: () => {
           this.aiGenerating.set(false);
@@ -825,26 +834,10 @@ export class ImplantationPageComponent implements AfterViewInit {
       });
   }
 
-  /** Copie le prompt déjà généré (mode manuel). */
-  copyPromptText(): void {
-    const prompt = this.aiPrompt();
-    if (!prompt) {
-      return;
-    }
-    void this.clipboard.copy(prompt.prompt).then((copied) => {
-      this.snackBar.open(
-        copied ? 'Prompt copié dans le presse-papier' : 'Copie impossible',
-        'OK',
-        { duration: 2500 },
-      );
-    });
-  }
-
-  /** Applique la réponse YAML collée manuellement. */
-  applyManualAi(): void {
+  /** Applique la réponse YAML collée manuellement dans la boîte de dialogue. */
+  private applyManualAi(yaml: string): void {
     const plan = this.plan();
-    const yaml = this.aiManualYaml().trim();
-    if (!plan || !yaml || this.aiApplying()) {
+    if (!plan || !yaml.trim() || this.aiApplying()) {
       return;
     }
     this.aiApplying.set(true);
@@ -859,7 +852,6 @@ export class ImplantationPageComponent implements AfterViewInit {
         next: (report) => {
           this.aiApplying.set(false);
           this.aiReport.set(report);
-          this.aiManualYaml.set('');
           const skipped = report.skipped.length;
           this.snackBar.open(
             skipped

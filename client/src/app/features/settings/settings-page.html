@@ -52,17 +52,23 @@
         @if (aiLoading()) {
           <p class="text-hint">Chargement de la configuration IA…</p>
         } @else if (ai(); as config) {
-          <mat-radio-group
-            class="ai-providers"
-            [value]="config.ai_provider"
-            (change)="selectProvider($event.value)"
+          <mat-form-field
+            appearance="outline"
+            subscriptSizing="dynamic"
+            class="ai-provider-select"
           >
-            @for (provider of providers; track provider) {
-              <mat-radio-button [value]="provider">
-                {{ providerLabels[provider] }}
-              </mat-radio-button>
-            }
-          </mat-radio-group>
+            <mat-label>Fournisseur IA</mat-label>
+            <mat-select
+              [value]="config.ai_provider"
+              (selectionChange)="selectProvider($event.value)"
+            >
+              @for (provider of providers; track provider) {
+                <mat-option [value]="provider">
+                  {{ providerLabels[provider] }}
+                </mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
 
           @if (config.ai_provider === 'deepseek') {
             <div class="ai-fields">
@@ -108,9 +114,36 @@
             </div>
           } @else {
             <p class="text-hint">
-              Aucun appel automatique : le prompt est copié dans le presse-papier,
-              vous collez ensuite la réponse YAML dans la page Implantation.
+              Aucun appel automatique : une boîte de dialogue affiche le prompt à
+              copier, puis récupère la réponse YAML depuis le presse-papier.
             </p>
+
+            <div class="ai-fields">
+              <div class="ai-manual-engine">
+                <span class="ai-manual-engine__label">Moteur IA à lancer en mode copier / coller</span>
+                <mat-form-field
+                  appearance="outline"
+                  subscriptSizing="dynamic"
+                  class="ai-provider-select"
+                >
+                  <mat-label>Moteur IA</mat-label>
+                  <mat-select
+                    [value]="config.manual_ai_provider"
+                    (selectionChange)="selectManualProvider($event.value)"
+                  >
+                    @for (provider of manualProviders; track provider.value) {
+                      <mat-option [value]="provider.value">
+                        {{ provider.label }}
+                      </mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
+                <small class="text-hint">
+                  Ce moteur est ouvert automatiquement au moment où le prompt est copié
+                  dans le dialogue « Copier / coller ».
+                </small>
+              </div>
+            </div>
           }
 
           <div class="ai-actions">

@@ -19,6 +19,8 @@ from app.schemas.elements import (
     ElementImageAnalysis,
     ElementImportReport,
     ElementModele3D,
+    ElementModele3DApply,
+    ElementModele3DPrompt,
     ElementOut,
     ElementPage,
     ElementUpdate,
@@ -26,14 +28,25 @@ from app.schemas.elements import (
 from app.services import ai_settings, yaml_service
 from app.services.ai_service import build_enricher
 from app.services.duplication import build_duplicates
-from app.services.document_ai import DocumentAnalysisError, analyze_document
+from app.services.document_ai import (
+    DocumentAnalysisError,
+    analyze_document,
+    build_prompt,
+    extract_pdf_text,
+)
 from app.services.element_vision import (
     VisionError,
     VisionNotConfigured,
     analyze_image,
+    normalize_analysis,
     resolve_provider,
 )
-from app.services.modele_3d import Modele3DError, generate_modele_3d
+from app.services.modele_3d import (
+    Modele3DError,
+    build_prompt as build_modele_3d_prompt,
+    generate_modele_3d,
+    modele_3d_from_response,
+)
 
 router = APIRouter(tags=["elements"])
 
@@ -147,6 +160,55 @@ def vision_status() -> dict[str, object]:
     }
 
 
+@router.get("/elements/document-status")
+def document_status() -> dict[str, object]:
+    """Indique si l'analyse de document PDF est disponible et avec quel fournisseur."""
+    config = ai_settings.get_ai_config()
+    provider = (config.ai_provider or "").strip().lower()
+    if provider == "deepseek":
+        configured = bool(config.deepseek_api_key.strip())
+        model = config.deepseek_model
+    elif provider == "claude":
+        configured = bool(config.anthropic_api_key.strip())
+        model = config.anthropic_model
+    else:
+        configured = False
+        model = ""
+    return {
+        "configured": configured,
+        "provider": provider or None,
+        "model": model if configured else None,
+    }
+
+
+@router.get("/elements/modele-3d-status")
+def modele_3d_status() -> dict[str, object]:
+    """Indique comment la génération 3D est disponible.
+
+    Le mode « copier / coller » (`manual`) est considéré comme disponible : le
+    client affiche alors le prompt `gen_3d.md` dans la boîte de dialogue dédiée.
+    """
+    config = ai_settings.get_ai_config()
+    provider = (config.ai_provider or "").strip().lower()
+    if provider == "deepseek":
+        configured = bool(config.deepseek_api_key.strip())
+        model = config.deepseek_model
+    elif provider == "claude":
+        configured = bool(config.anthropic_api_key.strip())
+        model = config.anthropic_model
+    elif provider == "manual":
+        configured = True
+        model = ""
+    else:
+        configured = False
+        model = ""
+    return {
+        "configured": configured,
+        "provider": provider or None,
+        "model": model if configured and model else None,
+    }
+
+
 @router.get("/elements/{element_id}", response_model=ElementOut)
 def get_element(element_id: int, db: Session = Depends(get_db)) -> ElementOut:
     element = get_element_or_404(db, element_id)
@@ -251,6 +313,22 @@ def analyze_element_image(file: UploadFile = File(...)) -> ElementImageAnalysis:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+@router.post("/elements/analyze-document", response_model=ElementImageAnalysis)
+def analyze_element_document(file: UploadFile = File(...)) -> ElementImageAnalysis:
+    """Analyse un document PDF et renvoie les paramètres à pré-remplir.
+
+    Contrairement à `/elements/import-document`, aucun élément n'est créé : le
+    client renvoie les champs extraits dans le formulaire d'édition.
+    """
+    content, filename = _read_pdf(file)
+    try:
+        return analyze_document(
+            content, filename, max_pages=max(1, settings.max_pdf_pages)
+        )
+    except DocumentAnalysisError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 def _slug_code(value: str) -> str:
     """Normalise un libellé en code d'élément (majuscules, sans accent)."""
     cleaned = re.sub(r"[^A-Za-z0-9]+", "_", value or "").strip("_").upper()
@@ -272,17 +350,8 @@ def _unique_code(db: Session, code: str) -> str:
     return candidate
 
 
-@router.post("/elements/import-document", response_model=ElementOut, status_code=status.HTTP_201_CREATED)
-def import_document(
-    file: UploadFile = File(...),
-    db: Session = Depends(get_db),
-) -> ElementOut:
-    """Analyse un document PDF et crée l'élément de signalétique correspondant.
-
-    Le document est analysé par l'IA (prompt `app/analyse_element.md`) ; les
-    paramètres extraits servent à créer l'élément, que le client ouvre ensuite
-    immédiatement en mode édition.
-    """
+def _read_pdf(file: UploadFile) -> tuple[bytes, str]:
+    """Valide un envoi PDF et renvoie son contenu et son nom de fichier."""
     filename = (file.filename or "").strip()
     if not filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="only .pdf files are accepted")
@@ -296,15 +365,14 @@ def import_document(
         )
     if not content.startswith(b"%PDF-"):
         raise HTTPException(status_code=400, detail="invalid PDF file")
+    return content, filename
 
-    try:
-        analysis = analyze_document(
-            content, filename, max_pages=max(1, settings.max_pdf_pages)
-        )
-    except DocumentAnalysisError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
-    stem = Path(filename).stem
+def _create_element_from_analysis(
+    db: Session, analysis: ElementImageAnalysis, fallback_name: str
+) -> ElementOut:
+    """Crée un élément à partir des paramètres extraits d'un document."""
+    stem = Path(fallback_name).stem or "document"
     code_element = _unique_code(db, _slug_code(analysis.code_element or stem))
     titre = (analysis.titre or stem).strip()[:255] or stem[:255]
     categorie = (analysis.categorie or "Signalétique").strip()[:120] or "Signalétique"
@@ -333,6 +401,108 @@ def import_document(
         raise HTTPException(status_code=409, detail="code_element already exists") from exc
     db.refresh(element)
     return _to_out(element, None)
+
+
+@router.post("/elements/document-prompt")
+def document_prompt(file: UploadFile = File(...)) -> dict[str, str]:
+    """Rend le prompt `analyse_element.md` pour un document PDF.
+
+    Utilisé en mode « copier / coller » : le client affiche ce prompt, puis
+    renvoie la réponse de l'IA sous forme de fichier YAML.
+    """
+    content, filename = _read_pdf(file)
+    try:
+        text = extract_pdf_text(content, max_pages=max(1, settings.max_pdf_pages))
+        prompt = build_prompt(document_text=text, document_name=filename)
+    except DocumentAnalysisError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"prompt": prompt, "document_name": filename}
+
+
+def _read_analysis_yaml(file: UploadFile) -> ElementImageAnalysis:
+    """Lit une réponse YAML/JSON de l'IA et la normalise en analyse d'élément."""
+    filename = (file.filename or "").strip()
+    if not filename.lower().endswith((".yaml", ".yml", ".json")):
+        raise HTTPException(
+            status_code=400, detail="only .yaml/.yml/.json files are accepted"
+        )
+
+    content = file.file.read(MAX_YAML_BYTES + 1)
+    if len(content) > MAX_YAML_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail=f"YAML exceeds maximum size of {settings.max_yaml_mb} MB",
+        )
+
+    try:
+        text = content.decode("utf-8").strip()
+    except UnicodeDecodeError as exc:
+        raise HTTPException(status_code=400, detail="invalid YAML file") from exc
+    # Les modèles encadrent souvent leur réponse d'un bloc markdown.
+    text = re.sub(r"^```(?:json|yaml|yml)?\s*", "", text)
+    text = re.sub(r"\s*```$", "", text)
+
+    try:
+        document = yaml.safe_load(text)
+    except yaml.YAMLError as exc:
+        raise HTTPException(status_code=400, detail=f"invalid YAML: {exc}") from exc
+
+    try:
+        data = normalize_analysis(document)
+    except VisionError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    return ElementImageAnalysis(**data)
+
+
+@router.post("/elements/parse-analysis-yaml", response_model=ElementImageAnalysis)
+def parse_analysis_yaml(file: UploadFile = File(...)) -> ElementImageAnalysis:
+    """Normalise une réponse YAML/JSON de l'IA sans créer d'élément.
+
+    Utilisé en mode « copier / coller » depuis l'éditeur d'élément : les
+    paramètres extraits pré-remplissent le formulaire.
+    """
+    return _read_analysis_yaml(file)
+
+
+@router.post(
+    "/elements/import-analysis-yaml",
+    response_model=ElementOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def import_analysis_yaml(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+) -> ElementOut:
+    """Crée un élément depuis la réponse YAML/JSON de l'IA (mode manuel).
+
+    Le fichier contient l'objet décrit par `analyse_element.md` ; JSON est
+    accepté car il s'agit d'un sous-ensemble de YAML.
+    """
+    analysis = _read_analysis_yaml(file)
+    return _create_element_from_analysis(db, analysis, (file.filename or "").strip())
+
+
+@router.post("/elements/import-document", response_model=ElementOut, status_code=status.HTTP_201_CREATED)
+def import_document(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+) -> ElementOut:
+    """Analyse un document PDF et crée l'élément de signalétique correspondant.
+
+    Le document est analysé par l'IA (prompt `app/analyse_element.md`) ; les
+    paramètres extraits servent à créer l'élément, que le client ouvre ensuite
+    immédiatement en mode édition.
+    """
+    content, filename = _read_pdf(file)
+    try:
+        analysis = analyze_document(
+            content, filename, max_pages=max(1, settings.max_pdf_pages)
+        )
+    except DocumentAnalysisError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    return _create_element_from_analysis(db, analysis, filename)
 
 
 @router.post("/elements/import-yaml", response_model=ElementImportReport)
@@ -403,17 +573,10 @@ def get_element_modele_3d(
     )
 
 
-@router.post("/elements/{element_id}/modele-3d", response_model=ElementModele3D)
-def generate_element_modele_3d(
-    element_id: int, db: Session = Depends(get_db)
+def _persist_modele_3d(
+    db: Session, element: ElementSignaletique, result: dict
 ) -> ElementModele3D:
-    """Génère la représentation 3D de l'élément avec l'IA et l'enregistre."""
-    element = get_element_or_404(db, element_id)
-    try:
-        result = generate_modele_3d(element)
-    except Modele3DError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
-
+    """Enregistre une représentation 3D générée et la renvoie au client."""
     element.modele_3d_obj = result["obj"]
     element.modele_3d_palette = result["palette"]
     element.modele_3d_meta = {
@@ -434,13 +597,66 @@ def generate_element_modele_3d(
     element.updated_at = func.now()
     db.commit()
     db.refresh(element)
-
     return ElementModele3D(
         element_id=element.id,
         obj=element.modele_3d_obj,
         palette=dict(element.modele_3d_palette or {}),
         meta=dict(element.modele_3d_meta or {}),
     )
+
+
+@router.post("/elements/{element_id}/modele-3d", response_model=ElementModele3D)
+def generate_element_modele_3d(
+    element_id: int, db: Session = Depends(get_db)
+) -> ElementModele3D:
+    """Génère la représentation 3D de l'élément avec l'IA et l'enregistre."""
+    element = get_element_or_404(db, element_id)
+    try:
+        result = generate_modele_3d(element)
+    except Modele3DError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return _persist_modele_3d(db, element, result)
+
+
+@router.get(
+    "/elements/{element_id}/modele-3d/prompt",
+    response_model=ElementModele3DPrompt,
+)
+def get_element_modele_3d_prompt(
+    element_id: int, db: Session = Depends(get_db)
+) -> ElementModele3DPrompt:
+    """Renvoie le prompt `gen_3d.md` à copier (mode « copier / coller »)."""
+    element = get_element_or_404(db, element_id)
+    try:
+        prompt = build_modele_3d_prompt(element)
+    except Modele3DError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    return ElementModele3DPrompt(prompt=prompt)
+
+
+@router.post(
+    "/elements/{element_id}/modele-3d/apply",
+    response_model=ElementModele3D,
+)
+def apply_element_modele_3d(
+    element_id: int,
+    payload: ElementModele3DApply,
+    db: Session = Depends(get_db),
+) -> ElementModele3D:
+    """Convertit une réponse IA collée manuellement et l'enregistre.
+
+    La réponse est la maquette JSON décrite par `gen_3d.md` ; elle est
+    normalisée puis convertie en OBJ avant d'être attachée à l'élément.
+    """
+    element = get_element_or_404(db, element_id)
+    content = (payload.response or "").strip()
+    if not content:
+        raise HTTPException(status_code=422, detail="réponse IA vide")
+    try:
+        result = modele_3d_from_response(element, content)
+    except Modele3DError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return _persist_modele_3d(db, element, result)
 
 
 @router.post("/elements/{element_id}/modele-3d/upload", response_model=ElementModele3D)

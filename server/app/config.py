@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     anthropic_model: str = "claude-3-5-sonnet-latest"
 
+    # Moteur IA lancé en mode copier / coller (prompt copié depuis le dialogue).
+    manual_ai_provider: str = "deepseek"
+
     pdf_render_dpi: int = 300
     cors_origins_raw: str = Field(
         default="http://localhost:4200", validation_alias="CORS_ORIGINS"

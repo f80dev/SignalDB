@@ -58,6 +58,11 @@ export interface ElementModele3D {
   has_modele_3d: boolean;
 }
 
+/** Prompt `gen_3d.md` à copier pour générer un modèle 3D (mode manuel). */
+export interface ElementModele3DPrompt {
+  prompt: string;
+}
+
 /** Métadonnées de génération de la représentation 3D. */
 export interface ElementModele3DMeta {
   provider?: string | null;

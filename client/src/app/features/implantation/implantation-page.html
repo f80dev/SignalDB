@@ -184,7 +184,7 @@
               >
                 <mat-icon>auto_awesome</mat-icon>
                 @if (isManualAi()) {
-                  {{ aiGenerating() ? 'Préparation du prompt…' : 'Copier le prompt' }}
+                  {{ aiGenerating() ? 'Préparation du prompt…' : 'Prompt manuel' }}
                 } @else {
                   {{ aiGenerating() ? 'Positionnement IA…' : 'Positionnement IA' }}
                 }
@@ -287,46 +287,6 @@
               <span class="badge">{{ sel.code_implantation }}</span>
             }
           </div>
-
-          @if (aiPrompt(); as prompt) {
-            <div class="ai-manual">
-              <div class="list-head">
-                <span>Prompt IA (mode manuel)</span>
-              </div>
-              <p class="text-hint">
-                Copiez ce prompt, collez-le dans DeepSeek ou Claude avec l'image du
-                plan, puis collez la réponse YAML ci-dessous.
-              </p>
-              <pre class="ai-prompt-text">{{ prompt.prompt }}</pre>
-              <button mat-stroked-button type="button" (click)="copyPromptText()">
-                <mat-icon>content_copy</mat-icon>
-                Copier le prompt
-              </button>
-              @if (prompt.plan_url) {
-                <a class="ai-plan-link" [href]="prompt.plan_url" target="_blank">
-                  Ouvrir l'image du plan
-                </a>
-              }
-              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ai-yaml-field">
-                <mat-label>Réponse YAML de l'IA</mat-label>
-                <textarea
-                  matInput
-                  rows="8"
-                  [ngModel]="aiManualYaml()"
-                  (ngModelChange)="aiManualYaml.set($event)"
-                ></textarea>
-              </mat-form-field>
-              <button
-                mat-flat-button
-                color="primary"
-                [disabled]="aiApplying() || !aiManualYaml().trim()"
-                (click)="applyManualAi()"
-              >
-                <mat-icon>check</mat-icon>
-                {{ aiApplying() ? 'Application…' : 'Appliquer la réponse' }}
-              </button>
-            </div>
-          }
 
           @if (aiReport(); as report) {
             <div class="ai-report">

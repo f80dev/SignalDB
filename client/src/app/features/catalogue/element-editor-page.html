@@ -2,7 +2,7 @@
       [title]="isCreation() ? 'Nouvel élément de signalétique' : 'Élément ' + (element()?.code_element ?? '')"
       [subtitle]="
         isCreation()
-          ? 'Importez une photo pour pré-remplir les paramètres, puis complétez la fiche'
+          ? 'Importez une photo ou un PDF pour pré-remplir les paramètres, puis complétez la fiche'
           : (element()?.titre ?? '') + ' — ' + (element()?.categorie ?? '')
       "
     >
@@ -193,6 +193,149 @@
                 <p class="text-hint">
                   Les champs marqués « déduit » ont été raisonnés à partir de
                   l’image : vérifiez-les avant d’enregistrer.
+                </p>
+              }
+            </div>
+          }
+        </section>
+
+        <section
+          class="element-vision"
+          aria-labelledby="element-document-title"
+        >
+          <div class="element-vision__head">
+            <h2 id="element-document-title">
+              <mat-icon aria-hidden="true">picture_as_pdf</mat-icon>
+              Pré-remplir depuis un document PDF
+            </h2>
+            <span class="text-hint">
+              Fiche produit, cahier des charges, devis ou bon à tirer : l’IA
+              extrait le texte du PDF et remplit les paramètres de la fiche.
+            </span>
+          </div>
+
+          @if (!documentConfigured() && !documentManual()) {
+            <p class="element-vision__notice" role="status">
+              <mat-icon aria-hidden="true">info</mat-icon>
+              Analyse de document indisponible : configurez un fournisseur IA
+              (DeepSeek ou Claude) dans les paramètres.
+            </p>
+          } @else if (documentManual()) {
+            <p class="element-vision__notice" role="status">
+              <mat-icon aria-hidden="true">content_copy</mat-icon>
+              Moteur « copier / coller » : le bouton ci-dessous ouvre un prompt à
+              copier dans DeepSeek ou Claude, puis à recoller pour pré-remplir la
+              fiche.
+            </p>
+          }
+
+          <input
+            #documentInput
+            id="element-document-input"
+            class="visually-hidden"
+            type="file"
+            accept=".pdf,application/pdf"
+            aria-describedby="element-document-hint"
+            (change)="onDocumentSelected($event)"
+          />
+
+          <div class="element-vision__body">
+            <label
+              class="element-dropzone"
+              for="element-document-input"
+              [class.dragging]="draggingDocument()"
+              (dragover)="onDocumentDragOver($event)"
+              (dragleave)="onDocumentDragLeave()"
+              (drop)="onDocumentDrop($event)"
+            >
+              <mat-icon aria-hidden="true">upload_file</mat-icon>
+              <span><strong>Importer un PDF</strong> ou le déposer ici</span>
+              <small id="element-document-hint">PDF texte — 100 Mo max.</small>
+            </label>
+
+            @if (documentFile(); as file) {
+              <div class="element-document__file">
+                <mat-icon aria-hidden="true">description</mat-icon>
+                <span>{{ file.name }}</span>
+              </div>
+            }
+          </div>
+
+          @if (documentError(); as error) {
+            <p class="element-error" role="alert">{{ error }}</p>
+          }
+
+          @if (documentFile()) {
+            <div class="element-vision__actions">
+              <button
+                mat-stroked-button
+                type="button"
+                [disabled]="analyzingDocument() || (!documentConfigured() && !documentManual())"
+                (click)="analyzeDocument()"
+              >
+                <mat-icon>{{ documentAnalysis() ? 'refresh' : 'auto_awesome' }}</mat-icon>
+                {{ documentAnalysis() ? 'Réanalyser le document' : (documentManual() ? 'Analyser (copier / coller)' : 'Analyser avec l’IA') }}
+              </button>
+              <button mat-button type="button" (click)="clearDocument()">
+                <mat-icon>close</mat-icon>
+                Retirer le document
+              </button>
+            </div>
+          }
+
+          @if (analyzingDocument()) {
+            <div class="element-vision__analysis" aria-live="polite">
+              <mat-progress-bar mode="indeterminate" />
+              <p class="text-hint">
+                Analyse du document en cours
+                @if (documentProvider()) {
+                  ({{ documentProvider() }})…
+                } @else {
+                  …
+                }
+              </p>
+            </div>
+          } @else if (documentAnalysisError(); as error) {
+            <p class="element-error" role="alert">{{ error }}</p>
+          } @else if (documentAnalysis(); as result) {
+            <div class="element-vision__analysis" aria-live="polite">
+              <p>
+                <strong>{{ documentFilledFields().length }} champ(s) pré-remplis</strong>
+                @if (result.provider) {
+                  <span class="chip">
+                    {{ result.provider }}@if (result.model) { · {{ result.model }} }
+                  </span>
+                }
+                @if (result.confiance !== null) {
+                  <span class="chip">confiance {{ (result.confiance * 100).toFixed(0) }} %</span>
+                }
+              </p>
+
+              @if (documentFilledFields().length > 0) {
+                <ul class="element-vision__fields">
+                  @for (field of documentFilledFields(); track field) {
+                    <li>
+                      <code>{{ field }}</code>
+                      @if (result.champs_deduits.includes(field)) {
+                        <span class="chip chip--offset">déduit</span>
+                      }
+                    </li>
+                  }
+                </ul>
+              }
+
+              @if (result.notes.length > 0) {
+                <ul class="element-vision__notes">
+                  @for (note of result.notes; track note) {
+                    <li>{{ note }}</li>
+                  }
+                </ul>
+              }
+
+              @if (result.champs_deduits.length > 0) {
+                <p class="text-hint">
+                  Les champs marqués « déduit » ont été raisonnés à partir du
+                  document : vérifiez-les avant d’enregistrer.
                 </p>
               }
             </div>
@@ -390,6 +533,14 @@
 
         <fieldset class="element-fieldset">
           <legend>Représentation 3D</legend>
+          @if (threeDManual()) {
+            <p class="element-vision__notice" role="status">
+              <mat-icon aria-hidden="true">content_copy</mat-icon>
+              Moteur « copier / coller » : le bouton ci-dessous ouvre le prompt
+              <code>gen_3d.md</code> à copier dans DeepSeek ou Claude, puis à
+              recoller pour construire le modèle 3D.
+            </p>
+          }
           <div class="element-vision__actions">
             <button
               mat-stroked-button
@@ -398,7 +549,7 @@
               (click)="generateModele3d()"
             >
               <mat-icon>view_in_ar</mat-icon>
-              {{ obj3d() ? 'Régénérer le modèle 3D' : 'Générer le modèle 3D (IA)' }}
+              {{ obj3d() ? 'Régénérer le modèle 3D' : (threeDManual() ? 'Générer le modèle 3D (copier / coller)' : 'Générer le modèle 3D (IA)') }}
             </button>
             @if (obj3d()) {
               <button mat-stroked-button type="button" (click)="openModele3d()">

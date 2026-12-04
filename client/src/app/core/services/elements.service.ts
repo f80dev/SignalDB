@@ -8,6 +8,7 @@ import {
   ElementImageAnalysis,
   ElementImportReport,
   ElementModele3D,
+  ElementModele3DPrompt,
   ElementPage,
   ElementSignaletique,
   ElementUpdate,
@@ -39,6 +40,20 @@ export class ElementsService {
 
   visionStatus(): Observable<VisionStatus> {
     return this.http.get<VisionStatus>(`${this.base}/vision-status`);
+  }
+
+  documentStatus(): Observable<VisionStatus> {
+    return this.http.get<VisionStatus>(`${this.base}/document-status`);
+  }
+
+  /** Envoie un PDF au modèle de texte pour extraire les paramètres de l'élément. */
+  analyzeDocument(file: File): Observable<ElementImageAnalysis> {
+    const form = new FormData();
+    form.append('file', file);
+    return this.http.post<ElementImageAnalysis>(
+      `${this.base}/analyze-document`,
+      form,
+    );
   }
 
   /** Envoie une photo d'élément au modèle de vision pour extraction des champs. */
@@ -86,6 +101,36 @@ export class ElementsService {
     return this.http.post<ElementSignaletique>(`${this.base}/import-document`, form);
   }
 
+  /** Rend le prompt `analyse_element.md` pour un document PDF (mode manuel). */
+  documentPrompt(file: File): Observable<{ prompt: string; document_name: string }> {
+    const form = new FormData();
+    form.append('file', file);
+    return this.http.post<{ prompt: string; document_name: string }>(
+      `${this.base}/document-prompt`,
+      form,
+    );
+  }
+
+  /** Normalise une réponse YAML/JSON de l'IA sans créer d'élément (mode manuel). */
+  parseAnalysisYaml(file: File): Observable<ElementImageAnalysis> {
+    const form = new FormData();
+    form.append('file', file);
+    return this.http.post<ElementImageAnalysis>(
+      `${this.base}/parse-analysis-yaml`,
+      form,
+    );
+  }
+
+  /** Crée un élément depuis la réponse YAML/JSON de l'IA (mode manuel). */
+  importAnalysisYaml(file: File): Observable<ElementSignaletique> {
+    const form = new FormData();
+    form.append('file', file);
+    return this.http.post<ElementSignaletique>(
+      `${this.base}/import-analysis-yaml`,
+      form,
+    );
+  }
+
   duplicate(
     id: number,
     payload: ElementDuplicatePayload,
@@ -104,6 +149,26 @@ export class ElementsService {
   /** Génère la représentation 3D de l'élément avec l'IA. */
   generateModele3d(id: number): Observable<ElementModele3D> {
     return this.http.post<ElementModele3D>(`${this.base}/${id}/modele-3d`, {});
+  }
+
+  /** Indique comment la génération 3D est disponible (IA ou copier / coller). */
+  modele3dStatus(): Observable<VisionStatus> {
+    return this.http.get<VisionStatus>(`${this.base}/modele-3d-status`);
+  }
+
+  /** Rend le prompt `gen_3d.md` pour l'élément (mode copier / coller). */
+  modele3dPrompt(id: number): Observable<ElementModele3DPrompt> {
+    return this.http.get<ElementModele3DPrompt>(
+      `${this.base}/${id}/modele-3d/prompt`,
+    );
+  }
+
+  /** Convertit une réponse IA collée et l'enregistre comme modèle 3D. */
+  applyModele3d(id: number, response: string): Observable<ElementModele3D> {
+    return this.http.post<ElementModele3D>(
+      `${this.base}/${id}/modele-3d/apply`,
+      { response },
+    );
   }
 
   /** Remplace la représentation 3D par un fichier OBJ fourni manuellement. */

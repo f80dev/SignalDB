@@ -20,6 +20,19 @@ export class ClipboardService {
     return this.copyFallback(value);
   }
 
+  /** Lit le contenu texte du presse-papier (chaîne vide si non disponible). */
+  async read(): Promise<string> {
+    const navigatorRef = this.document.defaultView?.navigator;
+    if (navigatorRef?.clipboard?.readText) {
+      try {
+        return (await navigatorRef.clipboard.readText()) ?? '';
+      } catch {
+        return '';
+      }
+    }
+    return '';
+  }
+
   private copyFallback(text: string): boolean {
     const doc = this.document;
     if (!doc?.body) {

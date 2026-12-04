@@ -19,12 +19,17 @@ import {
   ElementSignaletique,
   ENVIRONNEMENTS,
 } from '../../core/models';
+import { AiSettingsService } from '../../core/services/ai-settings.service';
 import { ElementsService } from '../../core/services/elements.service';
 import { SettingsService } from '../../core/services/settings.service';
 import { ConfirmDialogComponent } from '../../shared/confirm-dialog.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { LoadingComponent } from '../../shared/loading.component';
 import { PageHeaderComponent } from '../../shared/page-header.component';
+import {
+  PromptClipboardDialogComponent,
+  PromptClipboardDialogData,
+} from '../../shared/prompt-clipboard-dialog.component';
 import { Element3dDialogComponent } from './element-3d-dialog.component';
 import { ElementDuplicateDialogComponent } from './element-duplicate-dialog.component';
 import { ImportDialogComponent } from './import-dialog.component';
@@ -56,6 +61,7 @@ export class CataloguePageComponent {
   private readonly snackBar = inject(MatSnackBar);
   private readonly router = inject(Router);
   private readonly settings = inject(SettingsService);
+  private readonly aiSettings = inject(AiSettingsService);
 
   readonly environnements = ENVIRONNEMENTS;
   readonly columns = [
@@ -84,6 +90,10 @@ export class CataloguePageComponent {
   constructor() {
     this.load();
     this.refreshCategories();
+    this.aiSettings.load().subscribe({
+      next: () => undefined,
+      error: () => undefined,
+    });
     this.searchControl.valueChanges
       .pipe(debounceTime(300), distinctUntilChanged())
       .subscribe((value) => {
@@ -153,7 +163,11 @@ export class CataloguePageComponent {
           return;
         }
         if (selection.source === 'pdf') {
-          this.importDocument(selection.file);
+          if (this.aiSettings.settings()?.ai_provider === 'manual') {
+            this.openManualDocumentImport(selection.file);
+          } else {
+            this.importDocument(selection.file);
+          }
           return;
         }
         this.importing.set(true);
@@ -188,6 +202,74 @@ export class CataloguePageComponent {
         void this.router.navigate(['/catalogue', element.id]);
       },
       error: () => this.importing.set(false),
+    });
+  }
+
+  /**
+   * Mode manuel : récupère le prompt `analyse_element.md`, l'affiche dans la
+   * boîte de dialogue puis importe la réponse collée comme fichier YAML.
+   */
+  private openManualDocumentImport(file: File): void {
+    this.importing.set(true);
+    this.service.documentPrompt(file).subscribe({
+      next: ({ prompt, document_name }) => {
+        this.importing.set(false);
+        const data: PromptClipboardDialogData = {
+          title: 'Analyse du document (copier / coller)',
+          prompt,
+          instructions:
+            'Copiez ce prompt, collez-le dans DeepSeek ou Claude, puis collez la ' +
+            'réponse (JSON ou YAML) ci-dessous. Le résultat sera importé comme ' +
+            'fichier YAML pour créer l’élément.',
+          responseLabel: "Réponse de l'IA (YAML / JSON)",
+        };
+        this.dialog
+          .open(PromptClipboardDialogComponent, {
+            data,
+            width: '760px',
+            maxWidth: '95vw',
+          })
+          .afterClosed()
+          .subscribe((result) => {
+            if (result?.yaml) {
+              this.importAnalysisYaml(result.yaml, document_name);
+            }
+          });
+      },
+      error: () => {
+        this.importing.set(false);
+        this.snackBar.open('Génération du prompt impossible', 'OK', {
+          duration: 5000,
+        });
+      },
+    });
+  }
+
+  /** Envoie la réponse de l'IA sous forme de fichier YAML pour créer l'élément. */
+  private importAnalysisYaml(content: string, sourceName: string): void {
+    const base = sourceName.replace(/\.[^.]+$/, '') || 'element';
+    const file = new File([content], `${base}.yaml`, {
+      type: 'application/yaml',
+    });
+    this.importing.set(true);
+    this.service.importAnalysisYaml(file).subscribe({
+      next: (element) => {
+        this.importing.set(false);
+        this.snackBar.open(
+          `Élément ${element.code_element} créé depuis la réponse IA`,
+          'OK',
+          { duration: 5000 },
+        );
+        void this.router.navigate(['/catalogue', element.id]);
+      },
+      error: () => {
+        this.importing.set(false);
+        this.snackBar.open(
+          'Réponse IA illisible : impossible de créer l’élément',
+          'OK',
+          { duration: 6000 },
+        );
+      },
     });
   }
 

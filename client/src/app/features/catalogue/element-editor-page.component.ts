@@ -21,6 +21,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import {
   ElementCreatePayload,
   ElementImageAnalysis,
+  ElementModele3D,
   ElementModele3DMeta,
   ElementSignaletique,
   ElementUpdate,
@@ -32,6 +33,10 @@ import { ConfirmDialogComponent } from '../../shared/confirm-dialog.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { LoadingComponent } from '../../shared/loading.component';
 import { PageHeaderComponent } from '../../shared/page-header.component';
+import {
+  PromptClipboardDialogComponent,
+  PromptClipboardDialogData,
+} from '../../shared/prompt-clipboard-dialog.component';
 import { Element3dDialogComponent } from './element-3d-dialog.component';
 import { Element3dViewerComponent } from './element-3d-viewer.component';
 
@@ -39,6 +44,7 @@ type DimensionsValue = Record<string, unknown> | unknown[] | null;
 
 const ACCEPTED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+const MAX_PDF_BYTES = 100 * 1024 * 1024;
 const MAX_OBJ_BYTES = 4 * 1024 * 1024;
 
 @Component({
@@ -93,11 +99,24 @@ export class ElementEditorPageComponent {
   readonly filledFields = signal<string[]>([]);
   readonly dragging = signal(false);
 
+  readonly documentFile = signal<File | null>(null);
+  readonly documentError = signal<string | null>(null);
+  readonly analyzingDocument = signal(false);
+  readonly documentAnalysis = signal<ElementImageAnalysis | null>(null);
+  readonly documentAnalysisError = signal<string | null>(null);
+  readonly documentFilledFields = signal<string[]>([]);
+  readonly documentConfigured = signal(true);
+  readonly documentManual = signal(false);
+  readonly documentProvider = signal<string | null>(null);
+  readonly draggingDocument = signal(false);
+
   readonly obj3d = signal<string | null>(null);
   readonly palette3d = signal<Record<string, string> | null>(null);
   readonly meta3d = signal<ElementModele3DMeta | null>(null);
   readonly generating3d = signal(false);
   readonly error3d = signal<string | null>(null);
+  readonly threeDManual = signal(false);
+  readonly threeDProvider = signal<string | null>(null);
 
   readonly form = this.fb.group({
     code_element: ['', [Validators.required, Validators.maxLength(60)]],
@@ -155,6 +174,33 @@ export class ElementEditorPageComponent {
         error: () => this.visionConfigured.set(false),
       });
 
+    this.service
+      .documentStatus()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (status) => {
+          this.documentConfigured.set(status.configured);
+          this.documentManual.set(
+            (status.provider ?? '').trim().toLowerCase() === 'manual',
+          );
+          this.documentProvider.set(status.provider);
+        },
+        error: () => this.documentConfigured.set(false),
+      });
+
+    this.service
+      .modele3dStatus()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (status) => {
+          this.threeDManual.set(
+            (status.provider ?? '').trim().toLowerCase() === 'manual',
+          );
+          this.threeDProvider.set(status.provider);
+        },
+        error: () => this.threeDManual.set(false),
+      });
+
     this.destroyRef.onDestroy(() => this.releasePreview());
   }
 
@@ -196,15 +242,16 @@ export class ElementEditorPageComponent {
     if (!element || this.generating3d()) {
       return;
     }
+    if (this.threeDManual()) {
+      this.openManualModele3d();
+      return;
+    }
     this.generating3d.set(true);
     this.error3d.set(null);
     this.service.generateModele3d(element.id).subscribe({
       next: (model) => {
         this.generating3d.set(false);
-        this.obj3d.set(model.obj);
-        this.palette3d.set(model.palette);
-        this.meta3d.set(model.meta);
-        this.markHasModele3d(true);
+        this.applyModele3dResult(model);
         this.snackBar.open('Représentation 3D générée', 'OK', { duration: 3000 });
       },
       error: (error: unknown) => {
@@ -217,6 +264,85 @@ export class ElementEditorPageComponent {
         );
       },
     });
+  }
+
+  /**
+   * Mode copier / coller : récupère le prompt `gen_3d.md` pour l'élément,
+   * l'affiche dans la boîte de dialogue dédiée, puis enregistre la réponse.
+   */
+  private openManualModele3d(): void {
+    const element = this.element();
+    if (!element || this.generating3d()) {
+      return;
+    }
+    this.generating3d.set(true);
+    this.error3d.set(null);
+    this.service.modele3dPrompt(element.id).subscribe({
+      next: ({ prompt }) => {
+        this.generating3d.set(false);
+        const data: PromptClipboardDialogData = {
+          title: 'Génération 3D (copier / coller)',
+          prompt,
+          instructions:
+            'Copiez ce prompt, collez-le dans DeepSeek ou Claude, puis collez ' +
+            'la réponse JSON ci-dessous. La maquette sera convertie et ' +
+            'enregistrée sur l’élément.',
+          responseLabel: "Réponse de l'IA (JSON)",
+        };
+        this.dialog
+          .open(PromptClipboardDialogComponent, {
+            data,
+            width: '760px',
+            maxWidth: '95vw',
+          })
+          .afterClosed()
+          .subscribe((result) => {
+            if (result?.yaml) {
+              this.applyManualModele3d(result.yaml);
+            }
+          });
+      },
+      error: () => {
+        this.generating3d.set(false);
+        this.error3d.set('Génération du prompt 3D impossible.');
+      },
+    });
+  }
+
+  /** Convertit et enregistre la réponse IA collée manuellement. */
+  private applyManualModele3d(content: string): void {
+    const element = this.element();
+    if (!element || this.generating3d()) {
+      return;
+    }
+    this.generating3d.set(true);
+    this.error3d.set(null);
+    this.service.applyModele3d(element.id, content).subscribe({
+      next: (model) => {
+        this.generating3d.set(false);
+        this.applyModele3dResult(model);
+        this.snackBar.open('Représentation 3D enregistrée', 'OK', {
+          duration: 3000,
+        });
+      },
+      error: (error: unknown) => {
+        this.generating3d.set(false);
+        const detail = (error as { error?: { detail?: unknown } })?.error?.detail;
+        this.error3d.set(
+          typeof detail === 'string'
+            ? detail
+            : 'Réponse IA illisible : impossible de construire le modèle 3D.',
+        );
+      },
+    });
+  }
+
+  /** Applique un modèle 3D renvoyé par le serveur aux signaux de l'écran. */
+  private applyModele3dResult(model: ElementModele3D): void {
+    this.obj3d.set(model.obj);
+    this.palette3d.set(model.palette);
+    this.meta3d.set(model.meta);
+    this.markHasModele3d(true);
   }
 
   /** Marque l'élément courant comme disposant (ou non) d'une représentation 3D. */
@@ -359,7 +485,7 @@ export class ElementEditorPageComponent {
       next: (analysis) => {
         this.analyzing.set(false);
         this.analysis.set(analysis);
-        this.applyAnalysis(analysis);
+        this.filledFields.set(this.applyAnalysis(analysis, "l'image"));
       },
       error: (error: unknown) => {
         this.analyzing.set(false);
@@ -368,6 +494,165 @@ export class ElementEditorPageComponent {
           typeof detail === 'string'
             ? detail
             : "L'analyse de l'image a échoué.",
+        );
+      },
+    });
+  }
+
+  onDocumentSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (file) {
+      this.setDocument(file);
+    }
+  }
+
+  onDocumentDragOver(event: DragEvent): void {
+    event.preventDefault();
+    this.draggingDocument.set(true);
+  }
+
+  onDocumentDragLeave(): void {
+    this.draggingDocument.set(false);
+  }
+
+  onDocumentDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.draggingDocument.set(false);
+    const file = event.dataTransfer?.files?.[0];
+    if (file) {
+      this.setDocument(file);
+    }
+  }
+
+  setDocument(file: File): void {
+    this.documentError.set(null);
+    this.documentAnalysisError.set(null);
+    this.documentAnalysis.set(null);
+    this.documentFilledFields.set([]);
+
+    const isPdf =
+      file.type === 'application/pdf' ||
+      file.name.toLowerCase().endsWith('.pdf');
+    if (!isPdf) {
+      this.documentError.set('Format non supporté : utilisez un fichier PDF.');
+      return;
+    }
+    if (file.size > MAX_PDF_BYTES) {
+      this.documentError.set('PDF trop volumineux (100 Mo maximum).');
+      return;
+    }
+
+    this.documentFile.set(file);
+  }
+
+  clearDocument(): void {
+    this.documentFile.set(null);
+    this.documentError.set(null);
+    this.documentAnalysis.set(null);
+    this.documentAnalysisError.set(null);
+    this.documentFilledFields.set([]);
+  }
+
+  analyzeDocument(): void {
+    const file = this.documentFile();
+    if (!file || this.analyzingDocument()) {
+      return;
+    }
+    if (this.documentManual()) {
+      this.openManualDocumentAnalysis(file);
+      return;
+    }
+    this.analyzingDocument.set(true);
+    this.documentAnalysisError.set(null);
+    this.service.analyzeDocument(file).subscribe({
+      next: (analysis) => {
+        this.analyzingDocument.set(false);
+        this.documentAnalysis.set(analysis);
+        this.documentFilledFields.set(
+          this.applyAnalysis(analysis, 'le document'),
+        );
+      },
+      error: (error: unknown) => {
+        this.analyzingDocument.set(false);
+        const detail = (error as { error?: { detail?: unknown } })?.error?.detail;
+        this.documentAnalysisError.set(
+          typeof detail === 'string'
+            ? detail
+            : "L'analyse du document a échoué.",
+        );
+      },
+    });
+  }
+
+  /**
+   * Mode copier / coller : rend le prompt pour le document, laisse l'opérateur
+   * interroger DeepSeek ou Claude, puis applique la réponse au formulaire.
+   */
+  private openManualDocumentAnalysis(file: File): void {
+    this.analyzingDocument.set(true);
+    this.documentAnalysisError.set(null);
+    this.service.documentPrompt(file).subscribe({
+      next: ({ prompt, document_name }) => {
+        this.analyzingDocument.set(false);
+        const data: PromptClipboardDialogData = {
+          title: 'Analyse du document (copier / coller)',
+          prompt,
+          instructions:
+            'Copiez ce prompt, collez-le dans DeepSeek ou Claude, puis collez la ' +
+            'réponse (JSON ou YAML) ci-dessous. Les champs extraits pré-rempliront ' +
+            'la fiche de l’élément.',
+          responseLabel: "Réponse de l'IA (YAML / JSON)",
+        };
+        this.dialog
+          .open(PromptClipboardDialogComponent, {
+            data,
+            width: '760px',
+            maxWidth: '95vw',
+          })
+          .afterClosed()
+          .subscribe((result) => {
+            if (result?.yaml) {
+              this.parseManualDocumentAnalysis(result.yaml, document_name);
+            }
+          });
+      },
+      error: () => {
+        this.analyzingDocument.set(false);
+        this.documentAnalysisError.set(
+          'Génération du prompt impossible : le PDF est peut-être scanné.',
+        );
+      },
+    });
+  }
+
+  /** Normalise la réponse IA collée et pré-remplit le formulaire. */
+  private parseManualDocumentAnalysis(
+    content: string,
+    sourceName: string,
+  ): void {
+    const base = sourceName.replace(/\.[^.]+$/, '') || 'document';
+    const file = new File([content], `${base}.yaml`, {
+      type: 'application/yaml',
+    });
+    this.analyzingDocument.set(true);
+    this.documentAnalysisError.set(null);
+    this.service.parseAnalysisYaml(file).subscribe({
+      next: (analysis) => {
+        this.analyzingDocument.set(false);
+        this.documentAnalysis.set(analysis);
+        this.documentFilledFields.set(
+          this.applyAnalysis(analysis, 'la réponse IA'),
+        );
+      },
+      error: (error: unknown) => {
+        this.analyzingDocument.set(false);
+        const detail = (error as { error?: { detail?: unknown } })?.error?.detail;
+        this.documentAnalysisError.set(
+          typeof detail === 'string'
+            ? detail
+            : 'Réponse IA illisible : impossible de pré-remplir la fiche.',
         );
       },
     });
@@ -484,7 +769,10 @@ export class ElementEditorPageComponent {
     });
   }
 
-  private applyAnalysis(analysis: ElementImageAnalysis): void {
+  private applyAnalysis(
+    analysis: ElementImageAnalysis,
+    source = 'l’image',
+  ): string[] {
     const patch: Record<string, unknown> = {};
     const filled: string[] = [];
     const setText = (field: string, value: string | null | undefined) => {
@@ -541,17 +829,17 @@ export class ElementEditorPageComponent {
         'OK',
         { duration: 4000 },
       );
-      return;
+      return filled;
     }
 
     this.form.patchValue(patch, { emitEvent: false });
     this.dirty.set(true);
-    this.filledFields.set(filled);
     this.snackBar.open(
-      `${filled.length} champ(s) pré-remplis depuis l'image`,
+      `${filled.length} champ(s) pré-remplis depuis ${source}`,
       'OK',
       { duration: 4000 },
     );
+    return filled;
   }
 
   private fillForm(element: ElementSignaletique | null): void {

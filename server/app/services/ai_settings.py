@@ -34,6 +34,15 @@ PROVIDER_LABELS: dict[str, str] = {
     "manual": "Copier / coller manuellement",
 }
 
+# Moteurs IA utilisables en mode copier / coller (aucun appel serveur).
+ManualAiProvider = Literal["deepseek", "claude"]
+MANUAL_AI_PROVIDERS: tuple[ManualAiProvider, ...] = ("deepseek", "claude")
+
+MANUAL_PROVIDER_LABELS: dict[str, str] = {
+    "deepseek": "DeepSeek",
+    "claude": "Claude",
+}
+
 
 @dataclass
 class AiConfig:
@@ -48,10 +57,23 @@ class AiConfig:
     deepseek_model: str = "deepseek-chat"
     anthropic_api_key: str = ""
     anthropic_model: str = "claude-3-5-sonnet-latest"
+    manual_ai_provider: ManualAiProvider = "deepseek"
 
     @property
     def provider_label(self) -> str:
         return PROVIDER_LABELS.get(self.ai_provider, self.ai_provider)
+
+    @property
+    def manual_provider_label(self) -> str:
+        """Libellé du moteur IA lancé en mode copier / coller."""
+        return MANUAL_PROVIDER_LABELS.get(self.manual_ai_provider, self.manual_ai_provider)
+
+    @property
+    def manual_model(self) -> str:
+        """Modèle du moteur IA lancé en mode copier / coller."""
+        if self.manual_ai_provider == "claude":
+            return self.anthropic_model
+        return self.deepseek_model
 
 
 def storage_dir() -> Path:
@@ -67,12 +89,16 @@ def _env_defaults() -> AiConfig:
     provider = (settings.ai_provider or "deepseek").strip().lower()
     if provider not in AI_PROVIDERS:
         provider = "deepseek"
+    manual_provider = (settings.manual_ai_provider or "deepseek").strip().lower()
+    if manual_provider not in MANUAL_AI_PROVIDERS:
+        manual_provider = "deepseek"
     return AiConfig(
         ai_provider=provider,  # type: ignore[arg-type]
         deepseek_api_key=(settings.deepseek_api_key or "").strip(),
         deepseek_model=(settings.deepseek_model or "deepseek-chat").strip(),
         anthropic_api_key=(settings.anthropic_api_key or "").strip(),
         anthropic_model=(settings.anthropic_model or "claude-3-5-sonnet-latest").strip(),
+        manual_ai_provider=manual_provider,  # type: ignore[arg-type]
     )
 
 
@@ -103,6 +129,11 @@ def get_ai_config() -> AiConfig:
         provider = str(stored.get("ai_provider", defaults.ai_provider)).strip().lower()
         if provider not in AI_PROVIDERS:
             provider = defaults.ai_provider
+        manual_provider = str(
+            stored.get("manual_ai_provider", defaults.manual_ai_provider)
+        ).strip().lower()
+        if manual_provider not in MANUAL_AI_PROVIDERS:
+            manual_provider = defaults.manual_ai_provider
         config = AiConfig(
             ai_provider=provider,  # type: ignore[arg-type]
             deepseek_api_key=str(
@@ -119,6 +150,7 @@ def get_ai_config() -> AiConfig:
                 stored.get("anthropic_model", defaults.anthropic_model) or ""
             ).strip()
             or defaults.anthropic_model,
+            manual_ai_provider=manual_provider,  # type: ignore[arg-type]
         )
         _cache = config
         return config
@@ -132,6 +164,11 @@ def save_ai_config(values: dict[str, Any]) -> AiConfig:
         provider = str(values.get("ai_provider", current.ai_provider)).strip().lower()
         if provider not in AI_PROVIDERS:
             raise ValueError(f"fournisseur IA inconnu : {provider!r}")
+        manual_provider = str(
+            values.get("manual_ai_provider", current.manual_ai_provider)
+        ).strip().lower()
+        if manual_provider not in MANUAL_AI_PROVIDERS:
+            raise ValueError(f"moteur IA inconnu : {manual_provider!r}")
         config = AiConfig(
             ai_provider=provider,  # type: ignore[arg-type]
             deepseek_api_key=str(
@@ -148,6 +185,7 @@ def save_ai_config(values: dict[str, Any]) -> AiConfig:
                 values.get("anthropic_model", current.anthropic_model) or ""
             ).strip()
             or "claude-3-5-sonnet-latest",
+            manual_ai_provider=manual_provider,  # type: ignore[arg-type]
         )
         path = _config_path()
         path.parent.mkdir(parents=True, exist_ok=True)
