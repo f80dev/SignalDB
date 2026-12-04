@@ -8,20 +8,20 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
-  MatDialog,
   MatDialogModule,
 } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatSnackBar } from '@angular/material/snack-bar';
-import { ElementModele3DMeta, ElementSignaletique } from '../../core/models';
-import { ElementsService } from '../../core/services/elements.service';
 import {
-  PromptClipboardDialogComponent,
-  PromptClipboardDialogData,
-} from '../../shared/prompt-clipboard-dialog.component';
+  ElementModele3D,
+  ElementModele3DMeta,
+  ElementSignaletique,
+} from '../../core/models';
+import { ElementsService } from '../../core/services/elements.service';
+import { errorDetail } from '../../core/utils/http-error';
 import { Element3dViewerComponent } from './element-3d-viewer.component';
 import { countObjGeometry } from './element-3d';
+import { Modele3dFlow, Modele3dFlowService } from './modele3d-flow.service';
 
 export interface Element3dDialogData {
   element: ElementSignaletique;
@@ -134,8 +134,7 @@ export interface Element3dDialogData {
 })
 export class Element3dDialogComponent {
   private readonly service = inject(ElementsService);
-  private readonly snackBar = inject(MatSnackBar);
-  private readonly dialog = inject(MatDialog);
+  private readonly modele3d = inject(Modele3dFlowService);
   readonly data = inject<Element3dDialogData>(MAT_DIALOG_DATA);
 
   readonly obj = signal<string | null>(null);
@@ -192,7 +191,9 @@ export class Element3dDialogComponent {
       },
       error: (error: unknown) => {
         this.generating.set(false);
-        this.error.set(this.detail(error, "Chargement de la représentation 3D impossible."));
+        this.error.set(
+          errorDetail(error, 'Chargement de la représentation 3D impossible.'),
+        );
       },
     });
   }
@@ -202,91 +203,31 @@ export class Element3dDialogComponent {
       this.openManual();
       return;
     }
-    this.generating.set(true);
-    this.error.set(null);
-    this.service.generateModele3d(this.data.element.id).subscribe({
-      next: (model) => {
-        this.generating.set(false);
-        this.apply(model);
-        this.snackBar.open('Représentation 3D générée', 'OK', { duration: 3000 });
-      },
-      error: (error: unknown) => {
-        this.generating.set(false);
-        this.error.set(this.detail(error, "La génération 3D a échoué."));
-      },
-    });
+    this.modele3d.generate(this.data.element.id, this.flow());
   }
 
   /** Mode copier / coller : affiche le prompt et applique la réponse collée. */
   private openManual(): void {
-    if (this.generating()) {
-      return;
-    }
-    this.generating.set(true);
-    this.error.set(null);
-    this.service.modele3dPrompt(this.data.element.id).subscribe({
-      next: ({ prompt }) => {
-        this.generating.set(false);
-        const data: PromptClipboardDialogData = {
-          title: 'Génération 3D (copier / coller)',
-          prompt,
-          instructions:
-            'Copiez ce prompt, collez-le dans DeepSeek ou Claude, puis collez ' +
-            'la réponse JSON ci-dessous. La maquette sera convertie et ' +
-            'enregistrée sur l’élément.',
-          responseLabel: "Réponse de l'IA (JSON)",
-        };
-        this.dialog
-          .open(PromptClipboardDialogComponent, {
-            data,
-            width: '760px',
-            maxWidth: '95vw',
-          })
-          .afterClosed()
-          .subscribe((result) => {
-            if (result?.yaml) {
-              this.applyManual(result.yaml);
-            }
-          });
-      },
-      error: () => {
-        this.generating.set(false);
-        this.error.set('Génération du prompt 3D impossible.');
-      },
-    });
+    this.modele3d.requestManual(this.data.element.id, this.flow());
   }
 
-  private applyManual(content: string): void {
-    if (this.generating()) {
-      return;
-    }
-    this.generating.set(true);
-    this.error.set(null);
-    this.service.applyModele3d(this.data.element.id, content).subscribe({
-      next: (model) => {
-        this.generating.set(false);
-        this.apply(model);
-        this.snackBar.open('Représentation 3D enregistrée', 'OK', {
-          duration: 3000,
-        });
+  /** Rétroaction du flux 3D partagé (indicateur d'activité, erreur, modèle). */
+  private flow(): Modele3dFlow {
+    return {
+      busy: (value) => {
+        this.generating.set(value);
+        if (value) {
+          this.error.set(null);
+        }
       },
-      error: (error: unknown) => {
-        this.generating.set(false);
-        this.error.set(
-          this.detail(error, 'Réponse IA illisible : impossible de construire le modèle 3D.'),
-        );
-      },
-    });
+      fail: (message) => this.error.set(message),
+      apply: (model) => this.apply(model),
+    };
   }
 
-  private apply(model: { obj: string; palette: Record<string, string>; meta: ElementModele3DMeta }): void {
+  private apply(model: ElementModele3D): void {
     this.obj.set(model.obj);
     this.palette.set(model.palette);
     this.meta.set(model.meta);
-  }
-
-  private detail(error: unknown, fallback: string): string {
-    const detail = (error as { error?: { detail?: unknown } })?.error?.detail;
-    return typeof detail === 'string' ? detail : fallback;
   }
 }

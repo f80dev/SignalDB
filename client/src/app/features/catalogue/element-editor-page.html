@@ -45,6 +45,18 @@
       </button>
     </app-page-header>
 
+    @if (isCreation()) {
+      <p class="element-editor__projet-hint">
+        <mat-icon>folder_open</mat-icon>
+        @if (activeProject(); as project) {
+          Nouvel élément rattaché au projet
+          <strong>{{ project.reference_affaire }} — {{ project.nom }}</strong>
+        } @else {
+          Aucun projet sélectionné : l’élément sera ajouté au catalogue global.
+        }
+      </p>
+    }
+
     @if (loading()) {
       <app-loading message="Chargement de l’élément…" />
     } @else if (missing()) {

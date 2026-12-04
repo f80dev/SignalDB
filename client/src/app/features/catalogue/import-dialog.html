@@ -9,6 +9,16 @@
         <mat-button-toggle value="pdf">Document PDF</mat-button-toggle>
       </mat-button-toggle-group>
 
+      <p class="text-hint">
+        @if (projectContext.activeProject(); as project) {
+          Les nouveaux éléments seront rattachés au projet
+          <strong>{{ project.reference_affaire }} — {{ project.nom }}</strong>.
+        } @else {
+          Aucun projet sélectionné : les nouveaux éléments seront ajoutés au
+          catalogue global.
+        }
+      </p>
+
       @if (source() === 'yaml') {
         <p class="text-hint">
           Le fichier doit contenir une liste <code>bons_a_tirer</code> (format

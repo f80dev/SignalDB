@@ -24,12 +24,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import ElementSignaletique, Plan, Projet
+from app.services.ai_client import render_template
 
 logger = logging.getLogger(__name__)
 
 PROMPT_PATH = Path(__file__).resolve().parent.parent / "add_elements.md"
-
-PLACEHOLDER_RE = re.compile(r"\{\{\s*([A-Za-z0-9_]+)\s*\}\}")
 
 CSV_COLUMNS = (
     "code_element",
@@ -76,17 +75,6 @@ def load_template(path: Path | None = None) -> str:
         return target.read_text(encoding="utf-8")
     except OSError as exc:  # pragma: no cover - depends on the deployment
         raise AiGenerationError(f"prompt introuvable: {target}") from exc
-
-
-def render_template(template: str, values: dict[str, Any]) -> str:
-    """Remplace chaque `{{champ}}` par sa valeur (les champs inconnus restent vides)."""
-
-    def replace(match: re.Match[str]) -> str:
-        key = match.group(1)
-        value = values.get(key)
-        return "" if value is None else str(value)
-
-    return PLACEHOLDER_RE.sub(replace, template)
 
 
 # ---------------------------------------------------------------------------

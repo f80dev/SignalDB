@@ -12,7 +12,7 @@ import yaml
 
 from app.config import settings
 from app.database import get_db
-from app.models import ElementSignaletique, Implantation
+from app.models import ElementSignaletique, Implantation, Projet
 from app.schemas.elements import (
     ElementCreate,
     ElementDuplicateRequest,
@@ -61,6 +61,52 @@ def get_element_or_404(db: Session, element_id: int) -> ElementSignaletique:
     return element
 
 
+def check_projet(db: Session, projet_id: int | None) -> int | None:
+    """Vérifie qu'un projet existe avant de rattacher un élément à celui-ci."""
+    if projet_id is None:
+        return None
+    if db.get(Projet, projet_id) is None:
+        raise HTTPException(status_code=404, detail="projet not found")
+    return projet_id
+
+
+def _parent_code(db: Session, element: ElementSignaletique) -> str | None:
+    """Code du parent de l'élément (None s'il n'en a pas)."""
+    if not element.parent_element_id:
+        return None
+    parent = db.get(ElementSignaletique, element.parent_element_id)
+    return parent.code_element if parent else None
+
+
+def _provider_status(
+    config: ai_settings.AiConfig, *, allow_manual: bool
+) -> dict[str, object]:
+    """Décrit la disponibilité du fournisseur IA configuré.
+
+    Le mode « copier / coller » (`manual`) n'est disponible que si `allow_manual`
+    est vrai : il n'a pas besoin de clé API mais n'a de sens que là où l'IA peut
+    être interrogée manuellement.
+    """
+    provider = (config.ai_provider or "").strip().lower()
+    if provider == "deepseek":
+        configured = bool(config.deepseek_api_key.strip())
+        model = config.deepseek_model
+    elif provider == "claude":
+        configured = bool(config.anthropic_api_key.strip())
+        model = config.anthropic_model
+    elif provider == "manual" and allow_manual:
+        configured = True
+        model = ""
+    else:
+        configured = False
+        model = ""
+    return {
+        "configured": configured,
+        "provider": provider or None,
+        "model": model if configured and model else None,
+    }
+
+
 def _to_out(
     element: ElementSignaletique,
     parent_code: str | None,
@@ -74,7 +120,7 @@ def _to_out(
     return out
 
 
-def _apply_filters(statement, categorie, code_support, environnement, search):
+def _apply_filters(statement, categorie, code_support, environnement, search, projet_id):
     if categorie:
         statement = statement.where(ElementSignaletique.categorie == categorie)
     if code_support:
@@ -83,6 +129,8 @@ def _apply_filters(statement, categorie, code_support, environnement, search):
         statement = statement.where(
             ElementSignaletique.environnement == environnement
         )
+    if projet_id is not None:
+        statement = statement.where(ElementSignaletique.projet_id == projet_id)
     if search:
         like = f"%{search.strip()}%"
         statement = statement.where(
@@ -103,6 +151,7 @@ def list_elements(
     code_support: str | None = None,
     environnement: str | None = None,
     search: str | None = None,
+    projet_id: int | None = None,
     db: Session = Depends(get_db),
 ) -> ElementPage:
     parent = aliased(ElementSignaletique)
@@ -121,10 +170,10 @@ def list_elements(
     count_statement = select(func.count()).select_from(ElementSignaletique)
 
     statement = _apply_filters(
-        statement, categorie, code_support, environnement, search
+        statement, categorie, code_support, environnement, search, projet_id
     )
     count_statement = _apply_filters(
-        count_statement, categorie, code_support, environnement, search
+        count_statement, categorie, code_support, environnement, search, projet_id
     )
 
     total = db.scalar(count_statement) or 0
@@ -139,13 +188,19 @@ def list_elements(
 
 
 @router.get("/elements/categories", response_model=list[str])
-def list_element_categories(db: Session = Depends(get_db)) -> list[str]:
-    rows = db.scalars(
+def list_element_categories(
+    projet_id: int | None = None,
+    db: Session = Depends(get_db),
+) -> list[str]:
+    statement = (
         select(ElementSignaletique.categorie)
         .where(ElementSignaletique.categorie.is_not(None))
         .distinct()
         .order_by(ElementSignaletique.categorie)
-    ).all()
+    )
+    if projet_id is not None:
+        statement = statement.where(ElementSignaletique.projet_id == projet_id)
+    rows = db.scalars(statement).all()
     return [value for value in rows if value]
 
 
@@ -163,22 +218,7 @@ def vision_status() -> dict[str, object]:
 @router.get("/elements/document-status")
 def document_status() -> dict[str, object]:
     """Indique si l'analyse de document PDF est disponible et avec quel fournisseur."""
-    config = ai_settings.get_ai_config()
-    provider = (config.ai_provider or "").strip().lower()
-    if provider == "deepseek":
-        configured = bool(config.deepseek_api_key.strip())
-        model = config.deepseek_model
-    elif provider == "claude":
-        configured = bool(config.anthropic_api_key.strip())
-        model = config.anthropic_model
-    else:
-        configured = False
-        model = ""
-    return {
-        "configured": configured,
-        "provider": provider or None,
-        "model": model if configured else None,
-    }
+    return _provider_status(ai_settings.get_ai_config(), allow_manual=False)
 
 
 @router.get("/elements/modele-3d-status")
@@ -188,41 +228,20 @@ def modele_3d_status() -> dict[str, object]:
     Le mode « copier / coller » (`manual`) est considéré comme disponible : le
     client affiche alors le prompt `gen_3d.md` dans la boîte de dialogue dédiée.
     """
-    config = ai_settings.get_ai_config()
-    provider = (config.ai_provider or "").strip().lower()
-    if provider == "deepseek":
-        configured = bool(config.deepseek_api_key.strip())
-        model = config.deepseek_model
-    elif provider == "claude":
-        configured = bool(config.anthropic_api_key.strip())
-        model = config.anthropic_model
-    elif provider == "manual":
-        configured = True
-        model = ""
-    else:
-        configured = False
-        model = ""
-    return {
-        "configured": configured,
-        "provider": provider or None,
-        "model": model if configured and model else None,
-    }
+    return _provider_status(ai_settings.get_ai_config(), allow_manual=True)
 
 
 @router.get("/elements/{element_id}", response_model=ElementOut)
 def get_element(element_id: int, db: Session = Depends(get_db)) -> ElementOut:
     element = get_element_or_404(db, element_id)
-    parent_code = None
-    if element.parent_element_id:
-        parent = db.get(ElementSignaletique, element.parent_element_id)
-        parent_code = parent.code_element if parent else None
-    return _to_out(element, parent_code)
+    return _to_out(element, _parent_code(db, element))
 
 
 @router.post(
     "/elements", response_model=ElementOut, status_code=status.HTTP_201_CREATED
 )
 def create_element(payload: ElementCreate, db: Session = Depends(get_db)) -> ElementOut:
+    check_projet(db, payload.projet_id)
     element = ElementSignaletique(**payload.model_dump())
     db.add(element)
     try:
@@ -240,6 +259,8 @@ def update_element(
 ) -> ElementOut:
     element = get_element_or_404(db, element_id)
     data = payload.model_dump(exclude_unset=True)
+    if "projet_id" in data:
+        check_projet(db, data["projet_id"])
     for key, value in data.items():
         setattr(element, key, value)
     if data:
@@ -250,11 +271,7 @@ def update_element(
         db.rollback()
         raise HTTPException(status_code=409, detail="code_element already exists") from exc
     db.refresh(element)
-    parent_code = None
-    if element.parent_element_id:
-        parent = db.get(ElementSignaletique, element.parent_element_id)
-        parent_code = parent.code_element if parent else None
-    return _to_out(element, parent_code)
+    return _to_out(element, _parent_code(db, element))
 
 
 @router.delete(
@@ -369,7 +386,10 @@ def _read_pdf(file: UploadFile) -> tuple[bytes, str]:
 
 
 def _create_element_from_analysis(
-    db: Session, analysis: ElementImageAnalysis, fallback_name: str
+    db: Session,
+    analysis: ElementImageAnalysis,
+    fallback_name: str,
+    projet_id: int | None = None,
 ) -> ElementOut:
     """Crée un élément à partir des paramètres extraits d'un document."""
     stem = Path(fallback_name).stem or "document"
@@ -379,6 +399,7 @@ def _create_element_from_analysis(
 
     element = ElementSignaletique(
         code_element=code_element,
+        projet_id=check_projet(db, projet_id),
         code_support=analysis.code_support,
         categorie=categorie,
         titre=titre,
@@ -472,6 +493,7 @@ def parse_analysis_yaml(file: UploadFile = File(...)) -> ElementImageAnalysis:
 )
 def import_analysis_yaml(
     file: UploadFile = File(...),
+    projet_id: int | None = Form(None),
     db: Session = Depends(get_db),
 ) -> ElementOut:
     """Crée un élément depuis la réponse YAML/JSON de l'IA (mode manuel).
@@ -480,12 +502,15 @@ def import_analysis_yaml(
     accepté car il s'agit d'un sous-ensemble de YAML.
     """
     analysis = _read_analysis_yaml(file)
-    return _create_element_from_analysis(db, analysis, (file.filename or "").strip())
+    return _create_element_from_analysis(
+        db, analysis, (file.filename or "").strip(), projet_id
+    )
 
 
 @router.post("/elements/import-document", response_model=ElementOut, status_code=status.HTTP_201_CREATED)
 def import_document(
     file: UploadFile = File(...),
+    projet_id: int | None = Form(None),
     db: Session = Depends(get_db),
 ) -> ElementOut:
     """Analyse un document PDF et crée l'élément de signalétique correspondant.
@@ -502,13 +527,14 @@ def import_document(
     except DocumentAnalysisError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
-    return _create_element_from_analysis(db, analysis, filename)
+    return _create_element_from_analysis(db, analysis, filename, projet_id)
 
 
 @router.post("/elements/import-yaml", response_model=ElementImportReport)
 def import_yaml(
     file: UploadFile = File(...),
     use_ai_enrichment: bool = Form(True),
+    projet_id: int | None = Form(None),
     db: Session = Depends(get_db),
 ) -> ElementImportReport:
     filename = (file.filename or "").lower()
@@ -529,6 +555,7 @@ def import_yaml(
 
     rows, errors = yaml_service.build_rows(document)
     warnings: list[str] = []
+    projet_id = check_projet(db, projet_id)
 
     ai_config = ai_settings.get_ai_config()
     enricher = build_enricher(ai_config) if use_ai_enrichment else None
@@ -543,7 +570,9 @@ def import_yaml(
     warnings.extend(ai_warnings)
     rows = yaml_service.clean_rows(rows)
 
-    created, updated, upsert_errors, items = yaml_service.upsert_rows(db, rows)
+    created, updated, upsert_errors, items = yaml_service.upsert_rows(
+        db, rows, projet_id
+    )
     errors.extend(upsert_errors)
     db.commit()
 
@@ -557,6 +586,16 @@ def import_yaml(
     )
 
 
+def _modele_3d_out(element: ElementSignaletique) -> ElementModele3D:
+    """Construit la réponse 3D d'un élément à partir de ses colonnes."""
+    return ElementModele3D(
+        element_id=element.id,
+        obj=element.modele_3d_obj or "",
+        palette=dict(element.modele_3d_palette or {}),
+        meta=dict(element.modele_3d_meta or {}),
+    )
+
+
 @router.get("/elements/{element_id}/modele-3d", response_model=ElementModele3D)
 def get_element_modele_3d(
     element_id: int, db: Session = Depends(get_db)
@@ -565,12 +604,7 @@ def get_element_modele_3d(
     element = get_element_or_404(db, element_id)
     if not element.modele_3d_obj:
         raise HTTPException(status_code=404, detail="no 3D model for this element")
-    return ElementModele3D(
-        element_id=element.id,
-        obj=element.modele_3d_obj,
-        palette=dict(element.modele_3d_palette or {}),
-        meta=dict(element.modele_3d_meta or {}),
-    )
+    return _modele_3d_out(element)
 
 
 def _persist_modele_3d(
@@ -597,12 +631,7 @@ def _persist_modele_3d(
     element.updated_at = func.now()
     db.commit()
     db.refresh(element)
-    return ElementModele3D(
-        element_id=element.id,
-        obj=element.modele_3d_obj,
-        palette=dict(element.modele_3d_palette or {}),
-        meta=dict(element.modele_3d_meta or {}),
-    )
+    return _modele_3d_out(element)
 
 
 @router.post("/elements/{element_id}/modele-3d", response_model=ElementModele3D)
@@ -696,12 +725,7 @@ def upload_element_modele_3d(
     db.commit()
     db.refresh(element)
 
-    return ElementModele3D(
-        element_id=element.id,
-        obj=element.modele_3d_obj,
-        palette=dict(element.modele_3d_palette or {}),
-        meta=dict(element.modele_3d_meta or {}),
-    )
+    return _modele_3d_out(element)
 
 
 @router.delete(

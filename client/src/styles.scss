@@ -638,6 +638,16 @@ app-catalogue-page {
     flex: 1;
   }
 
+  .filters .projet-scope {
+    align-self: center;
+  }
+
+  .filters .projet-scope__hint {
+    align-self: center;
+    font: var(--mat-sys-body-small);
+    color: var(--mat-sys-on-surface-variant);
+  }
+
   .report {
     border: 1px solid var(--mat-sys-outline-variant);
     background: var(--mat-sys-surface-container-low);
@@ -961,6 +971,24 @@ app-element-editor-page .element-meta dd {
 
 app-element-editor-page .element-editor__footer {
   margin-top: 16px;
+}
+
+app-element-editor-page .element-editor__projet-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 12px;
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+app-element-editor-page .element-editor__projet-hint mat-icon {
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
 }
 
 @media (max-width: 720px) {

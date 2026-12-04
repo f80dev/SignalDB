@@ -16,6 +16,7 @@ def _to_out(config) -> AiSettingsOut:
         deepseek_model=config.deepseek_model,
         anthropic_api_key=config.anthropic_api_key,
         anthropic_model=config.anthropic_model,
+        gemini_model=config.gemini_model,
         manual_ai_provider=config.manual_ai_provider,
         manual_provider_label=config.manual_provider_label,
         manual_model=config.manual_model,

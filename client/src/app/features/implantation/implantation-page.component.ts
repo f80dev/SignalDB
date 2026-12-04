@@ -41,8 +41,7 @@ import { ConfirmDialogComponent } from '../../shared/confirm-dialog.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { LoadingComponent } from '../../shared/loading.component';
 import {
-  PromptClipboardDialogComponent,
-  PromptClipboardDialogData,
+  openPromptClipboardDialog,
 } from '../../shared/prompt-clipboard-dialog.component';
 
 interface Draft {
@@ -809,23 +808,15 @@ export class ImplantationPageComponent implements AfterViewInit {
       .subscribe({
         next: (prompt) => {
           this.aiGenerating.set(false);
-          const data: PromptClipboardDialogData = {
+          openPromptClipboardDialog(this.dialog, {
             prompt: prompt.prompt,
             planUrl: prompt.plan_url,
             planCode: prompt.plan_code,
-          };
-          this.dialog
-            .open(PromptClipboardDialogComponent, {
-              data,
-              width: '760px',
-              maxWidth: '95vw',
-            })
-            .afterClosed()
-            .subscribe((result) => {
-              if (result?.yaml) {
-                this.applyManualAi(result.yaml);
-              }
-            });
+          }).subscribe((content) => {
+            if (content) {
+              this.applyManualAi(content);
+            }
+          });
         },
         error: () => {
           this.aiGenerating.set(false);
@@ -899,31 +890,18 @@ export class ImplantationPageComponent implements AfterViewInit {
   }
 
   removeItem(implantation: Implantation): void {
-    if (!this.settings.confirmDelete()) {
-      this.deleteImplantation(implantation);
-      return;
-    }
-    this.dialog
-      .open(ConfirmDialogComponent, {
-        data: {
-          message: `Supprimer l'implantation ${implantation.code_implantation} ?`,
-          confirmLabel: 'Supprimer',
-        },
-      })
-      .afterClosed()
-      .subscribe((confirmed) => {
-        if (!confirmed) {
-          return;
-        }
-        this.deleteImplantation(implantation);
-      });
+    this.requestRemoval(implantation);
   }
 
   remove(): void {
     const implantation = this.selected();
-    if (!implantation) {
-      return;
+    if (implantation) {
+      this.requestRemoval(implantation);
     }
+  }
+
+  /** Demande confirmation (si activée) puis supprime l'implantation. */
+  private requestRemoval(implantation: Implantation): void {
     if (!this.settings.confirmDelete()) {
       this.deleteImplantation(implantation);
       return;
@@ -937,10 +915,9 @@ export class ImplantationPageComponent implements AfterViewInit {
       })
       .afterClosed()
       .subscribe((confirmed) => {
-        if (!confirmed) {
-          return;
+        if (confirmed) {
+          this.deleteImplantation(implantation);
         }
-        this.deleteImplantation(implantation);
       });
   }
 

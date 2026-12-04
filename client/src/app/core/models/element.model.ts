@@ -29,6 +29,8 @@ export interface ElementSignaletique {
   id: number;
   parent_element_id?: number | null;
   parent_code_element?: string | null;
+  /** Projet de rattachement (null = élément du catalogue global). */
+  projet_id?: number | null;
   code_element: string;
   code_support?: string | null;
   categorie: string;
@@ -81,6 +83,7 @@ export interface ElementFilters {
   code_support?: string | null;
   environnement?: string | null;
   search?: string | null;
+  projet_id?: number | null;
 }
 
 export type ElementPage = Page<ElementSignaletique>;
@@ -89,6 +92,7 @@ export interface ElementUpdate {
   code_element?: string;
   categorie?: string;
   titre?: string;
+  projet_id?: number | null;
   code_support?: string | null;
   support_materiau?: string | null;
   decoration_standard?: string | null;
@@ -135,6 +139,7 @@ export interface ElementCreatePayload {
   code_element: string;
   titre: string;
   categorie: string;
+  projet_id?: number | null;
   code_support?: string | null;
   support_materiau?: string | null;
   decoration_standard?: string | null;

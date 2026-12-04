@@ -23,7 +23,7 @@
           <button mat-icon-button (click)="clearReport()">
             <mat-icon>close</mat-icon>
           </button>
-        </div>
+      </div>
         <p>
           Créés : <strong>{{ report.created }}</strong> — Mis à jour :
           <strong>{{ report.updated }}</strong> — Erreurs :
@@ -71,6 +71,19 @@
           }
         </mat-select>
       </mat-form-field>
+      <mat-checkbox
+        class="projet-scope"
+        [checked]="tousProjets()"
+        [disabled]="!activeProject()"
+        (change)="setTousProjets($event.checked)"
+      >
+        Tous les projets
+      </mat-checkbox>
+      @if (!tousProjets() && activeProject(); as project) {
+        <span class="projet-scope__hint">
+          Uniquement {{ project.reference_affaire }} — {{ project.nom }}
+        </span>
+      }
     </div>
 
     @if (loading()) {
@@ -100,6 +113,12 @@
           <ng-container matColumnDef="categorie">
             <th mat-header-cell *matHeaderCellDef>Catégorie</th>
             <td mat-cell *matCellDef="let element">{{ element.categorie }}</td>
+          </ng-container>
+          <ng-container matColumnDef="projet">
+            <th mat-header-cell *matHeaderCellDef>Projet</th>
+            <td mat-cell *matCellDef="let element">
+              <span class="chip">{{ projetLabel(element.projet_id) }}</span>
+            </td>
           </ng-container>
           <ng-container matColumnDef="support">
             <th mat-header-cell *matHeaderCellDef>Support</th>

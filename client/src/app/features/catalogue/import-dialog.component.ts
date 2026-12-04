@@ -4,6 +4,7 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { ProjectContextService } from '../../core/services/project-context.service';
 
 export type ImportSource = 'yaml' | 'pdf';
 
@@ -29,6 +30,7 @@ export class ImportDialogComponent {
   readonly ref = inject<MatDialogRef<ImportDialogComponent, ImportSelection>>(
     MatDialogRef,
   );
+  readonly projectContext = inject(ProjectContextService);
   readonly source = signal<ImportSource>('yaml');
   readonly file = signal<File | null>(null);
   readonly fileName = signal('');

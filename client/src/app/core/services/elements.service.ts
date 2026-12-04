@@ -84,10 +84,17 @@ export class ElementsService {
     });
   }
 
-  importYaml(file: File, useAi: boolean): Observable<ElementImportReport> {
+  importYaml(
+    file: File,
+    useAi: boolean,
+    projetId?: number | null,
+  ): Observable<ElementImportReport> {
     const form = new FormData();
     form.append('file', file);
     form.append('use_ai_enrichment', String(useAi));
+    if (projetId !== null && projetId !== undefined) {
+      form.append('projet_id', String(projetId));
+    }
     return this.http.post<ElementImportReport>(
       `${this.base}/import-yaml`,
       form,
@@ -95,9 +102,15 @@ export class ElementsService {
   }
 
   /** Analyse un document PDF par l'IA et crée l'élément de signalétique correspondant. */
-  importDocument(file: File): Observable<ElementSignaletique> {
+  importDocument(
+    file: File,
+    projetId?: number | null,
+  ): Observable<ElementSignaletique> {
     const form = new FormData();
     form.append('file', file);
+    if (projetId !== null && projetId !== undefined) {
+      form.append('projet_id', String(projetId));
+    }
     return this.http.post<ElementSignaletique>(`${this.base}/import-document`, form);
   }
 
@@ -122,9 +135,15 @@ export class ElementsService {
   }
 
   /** Crée un élément depuis la réponse YAML/JSON de l'IA (mode manuel). */
-  importAnalysisYaml(file: File): Observable<ElementSignaletique> {
+  importAnalysisYaml(
+    file: File,
+    projetId?: number | null,
+  ): Observable<ElementSignaletique> {
     const form = new FormData();
     form.append('file', file);
+    if (projetId !== null && projetId !== undefined) {
+      form.append('projet_id', String(projetId));
+    }
     return this.http.post<ElementSignaletique>(
       `${this.base}/import-analysis-yaml`,
       form,

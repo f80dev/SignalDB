@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -50,10 +50,20 @@ export class SettingsPageComponent {
   readonly aiSaving = signal(false);
   readonly aiLoading = signal(true);
 
+  /** Moteur IA à lancer : mémorisé dans les cookies du navigateur. */
+  readonly manualEngine = this.settings.manualAiProvider;
+
   constructor() {
     this.aiSettings.load().subscribe({
       next: (settings) => {
-        this.ai.set(settings);
+        // Le cookie est prioritaire : il n'est initialisé depuis le serveur
+        // que s'il n'existe pas encore pour ce navigateur.
+        const stored = this.settings.readStoredManualAiProvider();
+        const provider = stored ?? settings.manual_ai_provider;
+        if (!stored) {
+          this.settings.setManualAiProvider(provider);
+        }
+        this.ai.set({ ...settings, manual_ai_provider: provider });
         this.aiLoading.set(false);
       },
       error: () => this.aiLoading.set(false),
@@ -80,8 +90,24 @@ export class SettingsPageComponent {
   }
 
   selectManualProvider(provider: ManualAiProvider): void {
+    // Conservé dans les cookies : le choix du moteur est propre au navigateur.
+    this.settings.setManualAiProvider(provider);
     this.patchAi('manual_ai_provider', provider);
   }
+
+  /** Champ de modèle correspondant au moteur IA sélectionné en mode manuel. */
+  readonly manualModelKey = computed<'deepseek_model' | 'anthropic_model' | 'gemini_model'>(
+    () => {
+      switch (this.manualEngine()) {
+        case 'claude':
+          return 'anthropic_model';
+        case 'gemini':
+          return 'gemini_model';
+        default:
+          return 'deepseek_model';
+      }
+    },
+  );
 
   saveAi(): void {
     const current = this.ai();
@@ -96,6 +122,7 @@ export class SettingsPageComponent {
         deepseek_model: current.deepseek_model,
         anthropic_api_key: current.anthropic_api_key,
         anthropic_model: current.anthropic_model,
+        gemini_model: current.gemini_model,
         manual_ai_provider: current.manual_ai_provider,
       })
       .subscribe({

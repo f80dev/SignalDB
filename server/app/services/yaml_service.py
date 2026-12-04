@@ -264,8 +264,16 @@ def clean_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def upsert_rows(
-    db: Session, rows: list[dict[str, Any]]
+    db: Session,
+    rows: list[dict[str, Any]],
+    projet_id: int | None = None,
 ) -> tuple[int, int, list[str], list[ElementImportItem]]:
+    """Insère ou met à jour les éléments décrits par le YAML.
+
+    Les éléments créés sont rattachés à `projet_id` (projet à l'origine de
+    l'import). Un élément déjà rattaché à un autre projet conserve son
+    rattachement : seul un élément encore global est rattaché.
+    """
     errors: list[str] = []
     items: list[ElementImportItem] = []
     created = 0
@@ -274,9 +282,9 @@ def upsert_rows(
         return created, updated, errors, items
 
     codes = [row["code_element"] for row in rows]
-    existing = set(
-        db.scalars(
-            select(ElementSignaletique.code_element).where(
+    existing = dict(
+        db.execute(
+            select(ElementSignaletique.code_element, ElementSignaletique.projet_id).where(
                 ElementSignaletique.code_element.in_(codes)
             )
         ).all()
@@ -285,12 +293,18 @@ def upsert_rows(
     for row in rows:
         code = row["code_element"]
         existed = code in existing
+        values = dict(row)
+        if projet_id is not None and not existed:
+            values["projet_id"] = projet_id
+        elif projet_id is not None and existing.get(code) is None:
+            # Élément existant mais encore global : on le rattache au projet.
+            values["projet_id"] = projet_id
         try:
             with db.begin_nested():
-                statement = pg_insert(ElementSignaletique).values(**row)
+                statement = pg_insert(ElementSignaletique).values(**values)
                 update_columns = {
                     key: getattr(statement.excluded, key)
-                    for key in row
+                    for key in values
                     if key != "code_element" and key in ELEMENT_COLUMNS
                 }
                 update_columns["updated_at"] = func.now()
@@ -308,7 +322,7 @@ def upsert_rows(
             items.append(ElementImportItem(code_element=code, status="updated"))
         else:
             created += 1
-            existing.add(code)
+            existing[code] = projet_id
             items.append(ElementImportItem(code_element=code, status="created"))
 
     return created, updated, errors, items

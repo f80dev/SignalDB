@@ -19,13 +19,14 @@ import re
 from pathlib import Path
 from typing import Any
 
+from app.services import ai_client
+from app.services.ai_client import render_template
 from app.services.ai_settings import AiConfig, get_ai_config
 from app.services.element_vision import extract_json
 
 logger = logging.getLogger(__name__)
 
 PROMPT_PATH = Path(__file__).resolve().parent.parent / "gen_3d.md"
-PLACEHOLDER_RE = re.compile(r"\{\{\s*([A-Za-z0-9_]+)\s*\}\}")
 
 MAX_PARTS = 24
 MAX_DIMENSION_MM = 20_000
@@ -57,6 +58,39 @@ def _clean_color(value: Any) -> str:
 def _clean_name(value: Any, index: int) -> str:
     text = re.sub(r"[^A-Za-z0-9_]+", "_", str(value or "").strip()).strip("_")
     return (text or f"piece_{index + 1}")[:40]
+
+
+def _part(
+    name: str,
+    largeur: float,
+    hauteur: float,
+    profondeur: float,
+    x: float = 0.0,
+    y: float = 0.0,
+    z: float = 0.0,
+    couleur: str = "#f2f2f2",
+) -> dict[str, Any]:
+    """Décrit une primitive de la maquette (boîte orientée)."""
+    return {
+        "nom": name,
+        "largeur_mm": largeur,
+        "hauteur_mm": hauteur,
+        "profondeur_mm": profondeur,
+        "x_mm": x,
+        "y_mm": y,
+        "z_mm": z,
+        "couleur": couleur,
+    }
+
+
+def _dimension_mm(dimensions: Any, keys: tuple[str, ...]) -> float | None:
+    """Première dimension exploitable parmi les clés proposées."""
+    if isinstance(dimensions, dict):
+        for key in keys:
+            value = dimensions.get(key)
+            if value is not None:
+                return _as_float(value)
+    return None
 
 
 class Modele3DError(RuntimeError):
@@ -116,24 +150,17 @@ def fallback_blueprint(element: Any) -> list[dict[str, Any]]:
     """
     dimensions = getattr(element, "dimensions_mm", None)
     width = height = depth = None
-    if isinstance(dimensions, dict):
-        for key in ("largeur_mm", "width_mm", "largeur", "largeur_totale_mm"):
-            if dimensions.get(key) is not None:
-                width = _as_float(dimensions[key])
-                break
-        for key in ("hauteur_mm", "height_mm", "hauteur", "hauteur_pose_mm"):
-            if dimensions.get(key) is not None:
-                height = _as_float(dimensions[key])
-                break
-        for key in ("profondeur_mm", "depth_mm", "profondeur"):
-            if dimensions.get(key) is not None:
-                depth = _as_float(dimensions[key])
-                break
-    elif isinstance(dimensions, list) and dimensions:
+    if isinstance(dimensions, list) and dimensions:
         values = [_as_float(value) for value in dimensions[:3]]
-        width = values[0] if values else None
-        height = values[1] if len(values) > 1 else None
-        depth = values[2] if len(values) > 2 else None
+        width, height, depth = (values + [None, None, None])[:3]
+    else:
+        width = _dimension_mm(
+            dimensions, ("largeur_mm", "width_mm", "largeur", "largeur_totale_mm")
+        )
+        height = _dimension_mm(
+            dimensions, ("hauteur_mm", "height_mm", "hauteur", "hauteur_pose_mm")
+        )
+        depth = _dimension_mm(dimensions, ("profondeur_mm", "depth_mm", "profondeur"))
 
     mode = str(getattr(element, "mode_pose", "") or "").upper()
     nombre_faces = int(getattr(element, "nombre_faces", 1) or 1)
@@ -144,29 +171,21 @@ def fallback_blueprint(element: Any) -> list[dict[str, Any]]:
         width = width or 600.0
         height = height or 2000.0
         depth = depth or 120.0
-        parts = [
+        return normalize_blueprint(
             {
-                "nom": "totem",
-                "largeur_mm": width,
-                "hauteur_mm": height,
-                "profondeur_mm": depth,
-                "x_mm": 0.0,
-                "y_mm": height / 2,
-                "z_mm": 0.0,
-                "couleur": "#f2f2f2",
-            },
-            {
-                "nom": "platine_ancrage",
-                "largeur_mm": width * 0.8,
-                "hauteur_mm": 40.0,
-                "profondeur_mm": depth * 1.5,
-                "x_mm": 0.0,
-                "y_mm": 20.0,
-                "z_mm": 0.0,
-                "couleur": "#9e9e9e",
-            },
-        ]
-        return normalize_blueprint({"parts": parts})
+                "parts": [
+                    _part("totem", width, height, depth, y=height / 2),
+                    _part(
+                        "platine_ancrage",
+                        width * 0.8,
+                        40.0,
+                        depth * 1.5,
+                        y=20.0,
+                        couleur="#9e9e9e",
+                    ),
+                ]
+            }
+        )
 
     # Drapeau : mât + tissu déployé.
     if mode == "DRAPEAU":
@@ -174,29 +193,30 @@ def fallback_blueprint(element: Any) -> list[dict[str, Any]]:
         height = height or 900.0
         depth = depth or 30.0
         pole = max(120.0, height * 1.4)
-        parts = [
+        return normalize_blueprint(
             {
-                "nom": "mat",
-                "largeur_mm": 40.0,
-                "hauteur_mm": pole,
-                "profondeur_mm": 40.0,
-                "x_mm": -width / 2,
-                "y_mm": pole / 2,
-                "z_mm": 0.0,
-                "couleur": "#b0b0b0",
-            },
-            {
-                "nom": "tissu",
-                "largeur_mm": width,
-                "hauteur_mm": height,
-                "profondeur_mm": depth,
-                "x_mm": width / 2,
-                "y_mm": pole - height / 2,
-                "z_mm": 0.0,
-                "couleur": "#1b5ea8",
-            },
-        ]
-        return normalize_blueprint({"parts": parts})
+                "parts": [
+                    _part(
+                        "mat",
+                        40.0,
+                        pole,
+                        40.0,
+                        x=-width / 2,
+                        y=pole / 2,
+                        couleur="#b0b0b0",
+                    ),
+                    _part(
+                        "tissu",
+                        width,
+                        height,
+                        depth,
+                        x=width / 2,
+                        y=pole - height / 2,
+                        couleur="#1b5ea8",
+                    ),
+                ]
+            }
+        )
 
     # Bandeau suspendu ou plafond : plat horizontal porté par des tiges.
     if mode in ("SUSPENDU", "PLAFOND"):
@@ -204,30 +224,19 @@ def fallback_blueprint(element: Any) -> list[dict[str, Any]]:
         height = height or 300.0
         depth = depth or 60.0
         top = pose_pmr or 2500.0
-        parts = [
-            {
-                "nom": "bandeau",
-                "largeur_mm": width,
-                "hauteur_mm": height,
-                "profondeur_mm": depth,
-                "x_mm": 0.0,
-                "y_mm": top,
-                "z_mm": 0.0,
-                "couleur": "#f2f2f2",
-            }
-        ]
+        tige = max(top - height / 2, 50.0)
+        parts = [_part("bandeau", width, height, depth, y=top)]
         for index, ratio in enumerate((-0.35, 0.35), start=1):
             parts.append(
-                {
-                    "nom": f"tige_{index}",
-                    "largeur_mm": 12.0,
-                    "hauteur_mm": max(top - height / 2, 50.0),
-                    "profondeur_mm": 12.0,
-                    "x_mm": width * ratio,
-                    "y_mm": top + max(top - height / 2, 50.0) / 2,
-                    "z_mm": 0.0,
-                    "couleur": "#9e9e9e",
-                }
+                _part(
+                    f"tige_{index}",
+                    12.0,
+                    tige,
+                    12.0,
+                    x=width * ratio,
+                    y=top + tige / 2,
+                    couleur="#9e9e9e",
+                )
             )
         return normalize_blueprint({"parts": parts})
 
@@ -236,30 +245,18 @@ def fallback_blueprint(element: Any) -> list[dict[str, Any]]:
     height = height or 400.0
     depth = depth or 20.0
     centre = pose_pmr or max(height / 2, 50.0)
-    parts = [
-        {
-            "nom": "panneau",
-            "largeur_mm": width,
-            "hauteur_mm": height,
-            "profondeur_mm": depth,
-            "x_mm": 0.0,
-            "y_mm": centre,
-            "z_mm": 0.0,
-            "couleur": "#f5f5f5",
-        }
-    ]
+    parts = [_part("panneau", width, height, depth, y=centre, couleur="#f5f5f5")]
     if nombre_faces > 1:
         parts.append(
-            {
-                "nom": "face_arriere",
-                "largeur_mm": width * 0.98,
-                "hauteur_mm": height * 0.98,
-                "profondeur_mm": depth,
-                "x_mm": 0.0,
-                "y_mm": centre,
-                "z_mm": -depth * 0.9,
-                "couleur": "#e0e0e0",
-            }
+            _part(
+                "face_arriere",
+                width * 0.98,
+                height * 0.98,
+                depth,
+                y=centre,
+                z=-depth * 0.9,
+                couleur="#e0e0e0",
+            )
         )
     return normalize_blueprint({"parts": parts})
 
@@ -341,16 +338,6 @@ def load_template(path: Path | None = None) -> str:
         raise Modele3DError(f"prompt 3D introuvable: {target}") from exc
 
 
-def render_template(template: str, values: dict[str, Any]) -> str:
-    """Remplace chaque `{{champ}}` par sa valeur (inconnus remplacés par vide)."""
-
-    def replace(match: re.Match[str]) -> str:
-        value = values.get(match.group(1))
-        return "" if value is None else str(value)
-
-    return PLACEHOLDER_RE.sub(replace, template)
-
-
 def build_prompt(element: Any) -> str:
     """Construit le prompt `gen_3d.md` décrivant l'élément à modéliser."""
     payload = {
@@ -375,60 +362,20 @@ def build_prompt(element: Any) -> str:
     )
 
 
-def _call_deepseek(prompt: str, config: AiConfig) -> str:
-    api_key = (config.deepseek_api_key or "").strip()
-    if not api_key:
-        raise Modele3DError("clé API DeepSeek non configurée")
-    from openai import OpenAI
-
-    client = OpenAI(api_key=api_key, base_url="https://api.deepseek.com")
-    try:
-        response = client.chat.completions.create(
-            model=config.deepseek_model,
-            messages=[{"role": "user", "content": prompt}],
-            response_format={"type": "json_object"},
-            temperature=0,
-        )
-    except Exception as exc:  # noqa: BLE001 - erreur traduite en erreur HTTP
-        raise Modele3DError(f"appel DeepSeek échoué: {exc}") from exc
-    return response.choices[0].message.content or ""
-
-
-def _call_claude(prompt: str, config: AiConfig) -> str:
-    api_key = (config.anthropic_api_key or "").strip()
-    if not api_key:
-        raise Modele3DError("clé API Anthropic non configurée")
-    import anthropic
-
-    client = anthropic.Anthropic(api_key=api_key)
-    try:
-        response = client.messages.create(
-            model=config.anthropic_model,
-            max_tokens=4096,
-            messages=[{"role": "user", "content": prompt}],
-        )
-    except Exception as exc:  # noqa: BLE001 - erreur traduite en erreur HTTP
-        raise Modele3DError(f"appel Claude échoué: {exc}") from exc
-    parts = [
-        getattr(block, "text", "")
-        for block in response.content
-        if getattr(block, "type", "") == "text"
-    ]
-    return "".join(parts)
-
-
 def call_model(prompt: str, config: AiConfig | None = None) -> str:
     """Appelle le fournisseur IA configuré et renvoie le texte de la réponse."""
     config = config or get_ai_config()
-    provider = (config.ai_provider or "").strip().lower()
-    if provider == "deepseek":
-        return _call_deepseek(prompt, config)
-    if provider == "claude":
-        return _call_claude(prompt, config)
-    raise Modele3DError(
-        "génération 3D indisponible : configurez un fournisseur IA "
-        "(DeepSeek ou Claude) dans les paramètres"
-    )
+    try:
+        return ai_client.call_model(
+            prompt,
+            config,
+            unsupported=(
+                "génération 3D indisponible : configurez un fournisseur IA "
+                "(DeepSeek ou Claude) dans les paramètres"
+            ),
+        )
+    except ai_client.AiCallError as exc:
+        raise Modele3DError(str(exc)) from exc
 
 
 # ---------------------------------------------------------------------------
@@ -440,11 +387,28 @@ def _provider_and_model(
     config: AiConfig,
 ) -> tuple[str | None, str | None]:
     provider = (config.ai_provider or "").strip().lower() or None
-    if provider == "deepseek":
-        return provider, config.deepseek_model
-    if provider == "claude":
-        return provider, config.anthropic_model
-    return provider, None
+    return provider, config.provider_model or None
+
+
+def _result(
+    element: Any,
+    parts: list[dict[str, Any]],
+    provider: str | None,
+    model: str | None,
+    notes: list[str],
+) -> dict[str, Any]:
+    """Assemble le résultat renvoyé au client (OBJ, palette, métadonnées)."""
+    obj, palette = build_obj(
+        parts, code_element=getattr(element, "code_element", "") or ""
+    )
+    return {
+        "obj": obj,
+        "palette": palette,
+        "provider": provider,
+        "model": model,
+        "notes": notes,
+        "parts": parts,
+    }
 
 
 def _notes_from_payload(payload: Any) -> list[str]:
@@ -479,18 +443,8 @@ def modele_3d_from_response(
     except Exception as exc:  # noqa: BLE001 - réponse brute inexploitable
         raise Modele3DError(f"réponse IA 3D illisible: {exc}") from exc
     notes = _notes_from_payload(payload)
-    obj, palette = build_obj(
-        parts, code_element=getattr(element, "code_element", "") or ""
-    )
     provider, model = _provider_and_model(config)
-    return {
-        "obj": obj,
-        "palette": palette,
-        "provider": provider,
-        "model": model,
-        "notes": notes,
-        "parts": parts,
-    }
+    return _result(element, parts, provider, model, notes)
 
 
 def generate_modele_3d(
@@ -517,12 +471,4 @@ def generate_modele_3d(
         notes = ["Réponse IA inexploitable : maquette déterministe utilisée."]
         parts = fallback_blueprint(element)
 
-    obj, palette = build_obj(parts, code_element=getattr(element, "code_element", "") or "")
-    return {
-        "obj": obj,
-        "palette": palette,
-        "provider": None,
-        "model": None,
-        "notes": notes,
-        "parts": parts,
-    }
+    return _result(element, parts, None, None, notes)

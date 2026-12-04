@@ -4,6 +4,7 @@ import {
   DestroyRef,
   inject,
   signal,
+  WritableSignal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -18,6 +19,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Router } from '@angular/router';
+import { Observable } from 'rxjs';
 import {
   ElementCreatePayload,
   ElementImageAnalysis,
@@ -29,16 +31,19 @@ import {
   MODES_POSE,
 } from '../../core/models';
 import { ElementsService } from '../../core/services/elements.service';
+import { ProjectContextService } from '../../core/services/project-context.service';
+import { errorDetail } from '../../core/utils/http-error';
 import { ConfirmDialogComponent } from '../../shared/confirm-dialog.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { LoadingComponent } from '../../shared/loading.component';
 import { PageHeaderComponent } from '../../shared/page-header.component';
-import {
-  PromptClipboardDialogComponent,
-  PromptClipboardDialogData,
-} from '../../shared/prompt-clipboard-dialog.component';
+import { openPromptClipboardDialog } from '../../shared/prompt-clipboard-dialog.component';
 import { Element3dDialogComponent } from './element-3d-dialog.component';
 import { Element3dViewerComponent } from './element-3d-viewer.component';
+import {
+  Modele3dFlow,
+  Modele3dFlowService,
+} from './modele3d-flow.service';
 
 type DimensionsValue = Record<string, unknown> | unknown[] | null;
 
@@ -71,6 +76,8 @@ export class ElementEditorPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly service = inject(ElementsService);
+  private readonly projectContext = inject(ProjectContextService);
+  private readonly modele3d = inject(Modele3dFlowService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly fb = inject(FormBuilder);
@@ -79,6 +86,8 @@ export class ElementEditorPageComponent {
   readonly environnements = ENVIRONNEMENTS;
   readonly modes = MODES_POSE;
   readonly acceptedTypes = ACCEPTED_IMAGE_TYPES.join(',');
+  /** Projet actif : les nouveaux éléments y sont rattachés. */
+  readonly activeProject = this.projectContext.activeProject;
 
   readonly loading = signal(true);
   readonly saving = signal(false);
@@ -227,11 +236,7 @@ export class ElementEditorPageComponent {
   /** Charge la représentation 3D déjà enregistrée pour l'élément. */
   loadModele3d(id: number): void {
     this.service.modele3d(id).subscribe({
-      next: (model) => {
-        this.obj3d.set(model.obj);
-        this.palette3d.set(model.palette);
-        this.meta3d.set(model.meta);
-      },
+      next: (model) => this.applyModele3dResult(model),
       error: () => this.obj3d.set(null),
     });
   }
@@ -246,28 +251,11 @@ export class ElementEditorPageComponent {
       this.openManualModele3d();
       return;
     }
-    this.generating3d.set(true);
-    this.error3d.set(null);
-    this.service.generateModele3d(element.id).subscribe({
-      next: (model) => {
-        this.generating3d.set(false);
-        this.applyModele3dResult(model);
-        this.snackBar.open('Représentation 3D générée', 'OK', { duration: 3000 });
-      },
-      error: (error: unknown) => {
-        this.generating3d.set(false);
-        const detail = (error as { error?: { detail?: unknown } })?.error?.detail;
-        this.error3d.set(
-          typeof detail === 'string'
-            ? detail
-            : 'La génération de la représentation 3D a échoué.',
-        );
-      },
-    });
+    this.modele3d.generate(element.id, this.modele3dFlow());
   }
 
   /**
-   * Mode copier / coller : récupère le prompt `gen_3d.md` pour l'élément,
+   * Mode copier / coller : rend le prompt `gen_3d.md` pour l'élément,
    * l'affiche dans la boîte de dialogue dédiée, puis enregistre la réponse.
    */
   private openManualModele3d(): void {
@@ -275,66 +263,7 @@ export class ElementEditorPageComponent {
     if (!element || this.generating3d()) {
       return;
     }
-    this.generating3d.set(true);
-    this.error3d.set(null);
-    this.service.modele3dPrompt(element.id).subscribe({
-      next: ({ prompt }) => {
-        this.generating3d.set(false);
-        const data: PromptClipboardDialogData = {
-          title: 'Génération 3D (copier / coller)',
-          prompt,
-          instructions:
-            'Copiez ce prompt, collez-le dans DeepSeek ou Claude, puis collez ' +
-            'la réponse JSON ci-dessous. La maquette sera convertie et ' +
-            'enregistrée sur l’élément.',
-          responseLabel: "Réponse de l'IA (JSON)",
-        };
-        this.dialog
-          .open(PromptClipboardDialogComponent, {
-            data,
-            width: '760px',
-            maxWidth: '95vw',
-          })
-          .afterClosed()
-          .subscribe((result) => {
-            if (result?.yaml) {
-              this.applyManualModele3d(result.yaml);
-            }
-          });
-      },
-      error: () => {
-        this.generating3d.set(false);
-        this.error3d.set('Génération du prompt 3D impossible.');
-      },
-    });
-  }
-
-  /** Convertit et enregistre la réponse IA collée manuellement. */
-  private applyManualModele3d(content: string): void {
-    const element = this.element();
-    if (!element || this.generating3d()) {
-      return;
-    }
-    this.generating3d.set(true);
-    this.error3d.set(null);
-    this.service.applyModele3d(element.id, content).subscribe({
-      next: (model) => {
-        this.generating3d.set(false);
-        this.applyModele3dResult(model);
-        this.snackBar.open('Représentation 3D enregistrée', 'OK', {
-          duration: 3000,
-        });
-      },
-      error: (error: unknown) => {
-        this.generating3d.set(false);
-        const detail = (error as { error?: { detail?: unknown } })?.error?.detail;
-        this.error3d.set(
-          typeof detail === 'string'
-            ? detail
-            : 'Réponse IA illisible : impossible de construire le modèle 3D.',
-        );
-      },
-    });
+    this.modele3d.requestManual(element.id, this.modele3dFlow());
   }
 
   /** Applique un modèle 3D renvoyé par le serveur aux signaux de l'écran. */
@@ -343,6 +272,20 @@ export class ElementEditorPageComponent {
     this.palette3d.set(model.palette);
     this.meta3d.set(model.meta);
     this.markHasModele3d(true);
+  }
+
+  /** Rétroaction du flux 3D partagé (indicateur d'activité, erreur, modèle). */
+  private modele3dFlow(): Modele3dFlow {
+    return {
+      busy: (value) => {
+        this.generating3d.set(value);
+        if (value) {
+          this.error3d.set(null);
+        }
+      },
+      fail: (message) => this.error3d.set(message),
+      apply: (model) => this.applyModele3dResult(model),
+    };
   }
 
   /** Marque l'élément courant comme disposant (ou non) d'une représentation 3D. */
@@ -393,27 +336,7 @@ export class ElementEditorPageComponent {
       this.error3d.set('Fichier OBJ trop volumineux (4 Mo maximum).');
       return;
     }
-    this.generating3d.set(true);
-    this.error3d.set(null);
-    this.service.uploadModele3d(element.id, file).subscribe({
-      next: (model) => {
-        this.generating3d.set(false);
-        this.obj3d.set(model.obj);
-        this.palette3d.set(model.palette);
-        this.meta3d.set(model.meta);
-        this.markHasModele3d(true);
-        this.snackBar.open('Représentation 3D importée', 'OK', { duration: 3000 });
-      },
-      error: (error: unknown) => {
-        this.generating3d.set(false);
-        const detail = (error as { error?: { detail?: unknown } })?.error?.detail;
-        this.error3d.set(
-          typeof detail === 'string'
-            ? detail
-            : "L'import du fichier OBJ a échoué.",
-        );
-      },
-    });
+    this.modele3d.upload(element.id, file, this.modele3dFlow());
   }
 
   onFileSelected(event: Event): void {
@@ -479,24 +402,17 @@ export class ElementEditorPageComponent {
     if (!file || this.analyzing()) {
       return;
     }
-    this.analyzing.set(true);
-    this.analysisError.set(null);
-    this.service.analyzeImage(file).subscribe({
-      next: (analysis) => {
-        this.analyzing.set(false);
-        this.analysis.set(analysis);
-        this.filledFields.set(this.applyAnalysis(analysis, "l'image"));
+    this.runAnalysis(
+      this.service.analyzeImage(file),
+      {
+        busy: this.analyzing,
+        error: this.analysisError,
+        result: this.analysis,
+        filled: this.filledFields,
       },
-      error: (error: unknown) => {
-        this.analyzing.set(false);
-        const detail = (error as { error?: { detail?: unknown } })?.error?.detail;
-        this.analysisError.set(
-          typeof detail === 'string'
-            ? detail
-            : "L'analyse de l'image a échoué.",
-        );
-      },
-    });
+      "l'image",
+      "L'analyse de l'image a échoué.",
+    );
   }
 
   onDocumentSelected(event: Event): void {
@@ -564,26 +480,17 @@ export class ElementEditorPageComponent {
       this.openManualDocumentAnalysis(file);
       return;
     }
-    this.analyzingDocument.set(true);
-    this.documentAnalysisError.set(null);
-    this.service.analyzeDocument(file).subscribe({
-      next: (analysis) => {
-        this.analyzingDocument.set(false);
-        this.documentAnalysis.set(analysis);
-        this.documentFilledFields.set(
-          this.applyAnalysis(analysis, 'le document'),
-        );
+    this.runAnalysis(
+      this.service.analyzeDocument(file),
+      {
+        busy: this.analyzingDocument,
+        error: this.documentAnalysisError,
+        result: this.documentAnalysis,
+        filled: this.documentFilledFields,
       },
-      error: (error: unknown) => {
-        this.analyzingDocument.set(false);
-        const detail = (error as { error?: { detail?: unknown } })?.error?.detail;
-        this.documentAnalysisError.set(
-          typeof detail === 'string'
-            ? detail
-            : "L'analyse du document a échoué.",
-        );
-      },
-    });
+      'le document',
+      "L'analyse du document a échoué.",
+    );
   }
 
   /**
@@ -596,7 +503,7 @@ export class ElementEditorPageComponent {
     this.service.documentPrompt(file).subscribe({
       next: ({ prompt, document_name }) => {
         this.analyzingDocument.set(false);
-        const data: PromptClipboardDialogData = {
+        openPromptClipboardDialog(this.dialog, {
           title: 'Analyse du document (copier / coller)',
           prompt,
           instructions:
@@ -604,19 +511,11 @@ export class ElementEditorPageComponent {
             'réponse (JSON ou YAML) ci-dessous. Les champs extraits pré-rempliront ' +
             'la fiche de l’élément.',
           responseLabel: "Réponse de l'IA (YAML / JSON)",
-        };
-        this.dialog
-          .open(PromptClipboardDialogComponent, {
-            data,
-            width: '760px',
-            maxWidth: '95vw',
-          })
-          .afterClosed()
-          .subscribe((result) => {
-            if (result?.yaml) {
-              this.parseManualDocumentAnalysis(result.yaml, document_name);
-            }
-          });
+        }).subscribe((content) => {
+          if (content) {
+            this.parseManualDocumentAnalysis(content, document_name);
+          }
+        });
       },
       error: () => {
         this.analyzingDocument.set(false);
@@ -633,27 +532,44 @@ export class ElementEditorPageComponent {
     sourceName: string,
   ): void {
     const base = sourceName.replace(/\.[^.]+$/, '') || 'document';
-    const file = new File([content], `${base}.yaml`, {
-      type: 'application/yaml',
-    });
-    this.analyzingDocument.set(true);
-    this.documentAnalysisError.set(null);
-    this.service.parseAnalysisYaml(file).subscribe({
+    this.runAnalysis(
+      this.service.parseAnalysisYaml(
+        new File([content], `${base}.yaml`, { type: 'application/yaml' }),
+      ),
+      {
+        busy: this.analyzingDocument,
+        error: this.documentAnalysisError,
+        result: this.documentAnalysis,
+        filled: this.documentFilledFields,
+      },
+      'la réponse IA',
+      'Réponse IA illisible : impossible de pré-remplir la fiche.',
+    );
+  }
+
+  /** Lance une analyse (image ou document) et pré-remplit le formulaire. */
+  private runAnalysis(
+    request: Observable<ElementImageAnalysis>,
+    state: {
+      busy: WritableSignal<boolean>;
+      error: WritableSignal<string | null>;
+      result: WritableSignal<ElementImageAnalysis | null>;
+      filled: WritableSignal<string[]>;
+    },
+    source: string,
+    fallback: string,
+  ): void {
+    state.busy.set(true);
+    state.error.set(null);
+    request.subscribe({
       next: (analysis) => {
-        this.analyzingDocument.set(false);
-        this.documentAnalysis.set(analysis);
-        this.documentFilledFields.set(
-          this.applyAnalysis(analysis, 'la réponse IA'),
-        );
+        state.busy.set(false);
+        state.result.set(analysis);
+        state.filled.set(this.applyAnalysis(analysis, source));
       },
       error: (error: unknown) => {
-        this.analyzingDocument.set(false);
-        const detail = (error as { error?: { detail?: unknown } })?.error?.detail;
-        this.documentAnalysisError.set(
-          typeof detail === 'string'
-            ? detail
-            : 'Réponse IA illisible : impossible de pré-remplir la fiche.',
-        );
+        state.busy.set(false);
+        state.error.set(errorDetail(error, fallback));
       },
     });
   }
@@ -741,6 +657,7 @@ export class ElementEditorPageComponent {
       code_element: (raw.code_element ?? '').trim(),
       titre: (raw.titre ?? '').trim(),
       categorie: (raw.categorie ?? '').trim(),
+      projet_id: this.projectContext.activeProjectId(),
       code_support: this.text(raw.code_support),
       support_materiau: this.text(raw.support_materiau),
       fixation_standard: this.text(raw.fixation_standard),
@@ -775,53 +692,33 @@ export class ElementEditorPageComponent {
   ): string[] {
     const patch: Record<string, unknown> = {};
     const filled: string[] = [];
-    const setText = (field: string, value: string | null | undefined) => {
-      if (!value) {
-        return;
-      }
-      const control = this.form.get(field);
-      if (!control || control.value) {
-        patch[field] = value;
-        filled.push(field);
+    const set = (field: string, value: unknown): void => {
+      if (value === null || value === undefined || value === '') {
         return;
       }
       patch[field] = value;
       filled.push(field);
     };
 
-    setText('code_element', analysis.code_element);
-    setText('titre', analysis.titre);
-    setText('categorie', analysis.categorie);
-    setText('code_support', analysis.code_support);
-    setText('support_materiau', analysis.support_materiau);
-    setText('fixation_standard', analysis.fixation_standard);
-    setText('typographie_standard', analysis.typographie_standard);
-    setText('decoration_standard', analysis.decoration_standard);
-
-    if (analysis.environnement) {
-      patch['environnement'] = analysis.environnement;
-      filled.push('environnement');
-    }
-    if (analysis.mode_pose) {
-      patch['mode_pose'] = analysis.mode_pose;
-      filled.push('mode_pose');
-    }
-    if (analysis.nombre_faces !== null) {
-      patch['nombre_faces'] = analysis.nombre_faces;
-      filled.push('nombre_faces');
-    }
-    if (analysis.hauteur_pose_pmr_mm !== null) {
-      patch['hauteur_pose_pmr_mm'] = analysis.hauteur_pose_pmr_mm;
-      filled.push('hauteur_pose_pmr_mm');
-    }
-    if (analysis.dimensions_mm) {
-      patch['dimensions_mm'] = JSON.stringify(analysis.dimensions_mm, null, 2);
-      filled.push('dimensions_mm');
-    }
-    if (analysis.est_modulable !== null) {
-      patch['est_modulable'] = analysis.est_modulable;
-      filled.push('est_modulable');
-    }
+    set('code_element', analysis.code_element);
+    set('titre', analysis.titre);
+    set('categorie', analysis.categorie);
+    set('code_support', analysis.code_support);
+    set('support_materiau', analysis.support_materiau);
+    set('fixation_standard', analysis.fixation_standard);
+    set('typographie_standard', analysis.typographie_standard);
+    set('decoration_standard', analysis.decoration_standard);
+    set('environnement', analysis.environnement);
+    set('mode_pose', analysis.mode_pose);
+    set('nombre_faces', analysis.nombre_faces);
+    set('hauteur_pose_pmr_mm', analysis.hauteur_pose_pmr_mm);
+    set(
+      'dimensions_mm',
+      analysis.dimensions_mm
+        ? JSON.stringify(analysis.dimensions_mm, null, 2)
+        : null,
+    );
+    set('est_modulable', analysis.est_modulable);
 
     if (Object.keys(patch).length === 0) {
       this.snackBar.open(
@@ -893,53 +790,67 @@ export class ElementEditorPageComponent {
     const patch: ElementUpdate = {};
     const same = (a: unknown, b: unknown): boolean =>
       JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+    const assign = <K extends keyof ElementUpdate>(
+      field: K,
+      value: ElementUpdate[K],
+      current: unknown,
+    ): void => {
+      if (!same(value, current)) {
+        patch[field] = value;
+      }
+    };
 
-    if (raw.code_element !== element.code_element) {
-      patch.code_element = raw.code_element ?? '';
-    }
-    if (!same(this.text(raw.code_support), element.code_support)) {
-      patch.code_support = this.text(raw.code_support);
-    }
-    if (raw.titre !== element.titre) {
-      patch.titre = raw.titre ?? '';
-    }
-    if (raw.categorie !== element.categorie) {
-      patch.categorie = raw.categorie ?? '';
-    }
-    if (!same(raw.environnement, element.environnement)) {
-      patch.environnement = (raw.environnement ??
-        null) as ElementUpdate['environnement'];
-    }
-    if (!same(raw.mode_pose, element.mode_pose)) {
-      patch.mode_pose = (raw.mode_pose ?? null) as ElementUpdate['mode_pose'];
-    }
-    if (!same(raw.nombre_faces, element.nombre_faces)) {
-      patch.nombre_faces = raw.nombre_faces;
-    }
-    if (!same(raw.hauteur_pose_pmr_mm, element.hauteur_pose_pmr_mm)) {
-      patch.hauteur_pose_pmr_mm = raw.hauteur_pose_pmr_mm;
-    }
-    if (!same(this.text(raw.support_materiau), element.support_materiau)) {
-      patch.support_materiau = this.text(raw.support_materiau);
-    }
-    if (!same(this.text(raw.fixation_standard), element.fixation_standard)) {
-      patch.fixation_standard = this.text(raw.fixation_standard);
-    }
-    if (!same(this.text(raw.typographie_standard), element.typographie_standard)) {
-      patch.typographie_standard = this.text(raw.typographie_standard);
-    }
-    if (!same(this.text(raw.decoration_standard), element.decoration_standard)) {
-      patch.decoration_standard = this.text(raw.decoration_standard);
-    }
-    if (!same(dimensions, element.dimensions_mm)) {
-      patch.dimensions_mm = dimensions;
-    }
-    if (!same(raw.prix_unitaire_ref_ht, element.prix_unitaire_ref_ht)) {
-      patch.prix_unitaire_ref_ht = raw.prix_unitaire_ref_ht;
-    }
-    if ((raw.est_modulable ?? false) !== (element.est_modulable ?? false)) {
-      patch.est_modulable = raw.est_modulable;
-    }
+    assign('code_element', raw.code_element ?? '', element.code_element);
+    assign('titre', raw.titre ?? '', element.titre);
+    assign('categorie', raw.categorie ?? '', element.categorie);
+    assign('code_support', this.text(raw.code_support), element.code_support);
+    assign(
+      'support_materiau',
+      this.text(raw.support_materiau),
+      element.support_materiau,
+    );
+    assign(
+      'fixation_standard',
+      this.text(raw.fixation_standard),
+      element.fixation_standard,
+    );
+    assign(
+      'typographie_standard',
+      this.text(raw.typographie_standard),
+      element.typographie_standard,
+    );
+    assign(
+      'decoration_standard',
+      this.text(raw.decoration_standard),
+      element.decoration_standard,
+    );
+    assign(
+      'environnement',
+      (raw.environnement ?? null) as ElementUpdate['environnement'],
+      element.environnement,
+    );
+    assign(
+      'mode_pose',
+      (raw.mode_pose ?? null) as ElementUpdate['mode_pose'],
+      element.mode_pose,
+    );
+    assign('nombre_faces', raw.nombre_faces, element.nombre_faces);
+    assign(
+      'hauteur_pose_pmr_mm',
+      raw.hauteur_pose_pmr_mm,
+      element.hauteur_pose_pmr_mm,
+    );
+    assign('dimensions_mm', dimensions, element.dimensions_mm);
+    assign(
+      'prix_unitaire_ref_ht',
+      raw.prix_unitaire_ref_ht,
+      element.prix_unitaire_ref_ht,
+    );
+    assign(
+      'est_modulable',
+      raw.est_modulable ?? false,
+      element.est_modulable ?? false,
+    );
     return patch;
   }
 

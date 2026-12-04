@@ -46,6 +46,12 @@ class ElementSignaletique(Base):
         ForeignKey("elements_signaletique.id", ondelete="SET NULL", name="elements_signaletique_parent_element_id_fkey"),
         nullable=True,
     )
+    # Projet de rattachement : renseigné pour les éléments créés depuis un
+    # projet, NULL pour les éléments du catalogue global (imports historiques).
+    projet_id: Mapped[int | None] = mapped_column(
+        ForeignKey("projets.id", ondelete="SET NULL", name="elements_signaletique_projet_id_fkey"),
+        nullable=True,
+    )
     code_element: Mapped[str] = mapped_column(String(60), nullable=False, unique=True)
     code_support: Mapped[str | None] = mapped_column(String(30))
     categorie: Mapped[str] = mapped_column(String(120), nullable=False)

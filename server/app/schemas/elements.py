@@ -48,6 +48,7 @@ class ElementOut(BaseModel):
     id: int
     parent_element_id: int | None = None
     parent_code_element: str | None = None
+    projet_id: int | None = None
     code_element: str
     code_support: str | None = None
     categorie: str
@@ -96,6 +97,7 @@ class ElementOut(BaseModel):
 
 class ElementCreate(BaseModel):
     code_element: str = Field(min_length=1, max_length=60)
+    projet_id: int | None = None
     code_support: str | None = Field(default=None, max_length=30)
     categorie: str = Field(min_length=1, max_length=120)
     titre: str = Field(min_length=1, max_length=255)
@@ -140,6 +142,7 @@ class ElementCreate(BaseModel):
 
 class ElementUpdate(BaseModel):
     code_element: str | None = Field(default=None, min_length=1, max_length=60)
+    projet_id: int | None = None
     code_support: str | None = Field(default=None, max_length=30)
     categorie: str | None = Field(default=None, min_length=1, max_length=120)
     titre: str | None = Field(default=None, min_length=1, max_length=255)

@@ -4,10 +4,12 @@
 
 BEGIN;
 
--- 1. CATALOGUE RÉUTILISABLE DES ÉLÉMENTS SIGNALÉTIQUES (INDÉPENDANT DES PROJETS)
+-- 1. CATALOGUE DES ÉLÉMENTS SIGNALÉTIQUES
+--    `projet_id` rattache un élément au projet qui l'a créé (NULL = catalogue global).
 CREATE TABLE IF NOT EXISTS elements_signaletique (
                                                      id                          SERIAL PRIMARY KEY,
                                                      parent_element_id           INTEGER REFERENCES elements_signaletique(id) ON DELETE SET NULL,
+    projet_id                   INTEGER,                    -- Projet de rattachement (NULL = catalogue global)
     code_element                VARCHAR(60)  NOT NULL UNIQUE,   -- ex: "BAT-040", "BAT-040-BLANC"
     code_support                VARCHAR(30),                    -- ex: "E", "RL", "Is", "LT", "PM"
     categorie                   VARCHAR(120) NOT NULL,          -- ex: "Signalétique extérieure"
@@ -99,6 +101,20 @@ CREATE TABLE IF NOT EXISTS projets (
 ALTER TABLE projets ADD COLUMN IF NOT EXISTS type_batiment VARCHAR(30)
     CHECK (type_batiment IN ('MAIRIE', 'HOPITAL', 'IMMEUBLE_BUREAUX', 'MUSEUM'));
 
+-- Ajout rétrocompatible du rattachement des éléments au projet
+ALTER TABLE elements_signaletique ADD COLUMN IF NOT EXISTS projet_id INTEGER;
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'elements_signaletique_projet_id_fkey'
+    ) THEN
+        ALTER TABLE elements_signaletique
+            ADD CONSTRAINT elements_signaletique_projet_id_fkey
+            FOREIGN KEY (projet_id) REFERENCES projets (id) ON DELETE SET NULL;
+    END IF;
+END
+$$;
+
 -- 3. PLANS PAR NIVEAU / BÂTIMENT D'UN PROJET
 CREATE TABLE IF NOT EXISTS plans (
                                      id                          SERIAL PRIMARY KEY,
@@ -161,6 +177,7 @@ CREATE INDEX IF NOT EXISTS idx_elements_env_pose        ON elements_signaletique
 CREATE INDEX IF NOT EXISTS idx_elements_feu             ON elements_signaletique (classement_feu);
 CREATE INDEX IF NOT EXISTS idx_elements_modulable       ON elements_signaletique (est_modulable);
 CREATE INDEX IF NOT EXISTS idx_elements_parent          ON elements_signaletique (parent_element_id);
+CREATE INDEX IF NOT EXISTS idx_elements_projet          ON elements_signaletique (projet_id);
 CREATE INDEX IF NOT EXISTS idx_elements_traitements     ON elements_signaletique USING GIN (traitements_surface);
 
 CREATE INDEX IF NOT EXISTS idx_plans_projet             ON plans (projet_id);

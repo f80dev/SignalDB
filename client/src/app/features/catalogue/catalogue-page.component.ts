@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -18,9 +19,12 @@ import {
   ElementImportReport,
   ElementSignaletique,
   ENVIRONNEMENTS,
+  Projet,
 } from '../../core/models';
 import { AiSettingsService } from '../../core/services/ai-settings.service';
 import { ElementsService } from '../../core/services/elements.service';
+import { ProjectContextService } from '../../core/services/project-context.service';
+import { ProjetsService } from '../../core/services/projets.service';
 import { SettingsService } from '../../core/services/settings.service';
 import { ConfirmDialogComponent } from '../../shared/confirm-dialog.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
@@ -47,6 +51,7 @@ import { ImportDialogComponent } from './import-dialog.component';
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    MatCheckboxModule,
     MatTooltipModule,
     MatProgressBarModule,
     PageHeaderComponent,
@@ -62,12 +67,15 @@ export class CataloguePageComponent {
   private readonly router = inject(Router);
   private readonly settings = inject(SettingsService);
   private readonly aiSettings = inject(AiSettingsService);
+  private readonly projectContext = inject(ProjectContextService);
+  private readonly projets = inject(ProjetsService);
 
   readonly environnements = ENVIRONNEMENTS;
   readonly columns = [
     'code_element',
     'titre',
     'categorie',
+    'projet',
     'support',
     'environnement',
     'mode_pose',
@@ -78,11 +86,15 @@ export class CataloguePageComponent {
   readonly search = signal('');
   readonly categorie = signal('');
   readonly environnement = signal('');
+  /** true = tous les projets, false = uniquement le projet en cours. */
+  readonly tousProjets = signal(true);
+  readonly activeProject = this.projectContext.activeProject;
   readonly pageIndex = signal(0);
   readonly pageSize = signal(25);
   readonly total = signal(0);
   readonly elements = signal<ElementSignaletique[]>([]);
   readonly categories = signal<string[]>([]);
+  readonly projects = signal<Projet[]>([]);
   readonly loading = signal(true);
   readonly importing = signal(false);
   readonly report = signal<ElementImportReport | null>(null);
@@ -90,6 +102,7 @@ export class CataloguePageComponent {
   constructor() {
     this.load();
     this.refreshCategories();
+    this.refreshProjects();
     this.aiSettings.load().subscribe({
       next: () => undefined,
       error: () => undefined,
@@ -116,6 +129,9 @@ export class CataloguePageComponent {
         categorie: this.categorie() || null,
         environnement: this.environnement() || null,
         search: this.search() || null,
+        projet_id: this.tousProjets()
+          ? null
+          : this.projectContext.activeProjectId(),
       })
       .subscribe({
         next: (page) => {
@@ -134,6 +150,32 @@ export class CataloguePageComponent {
       ).sort((a, b) => a.localeCompare(b));
       this.categories.set(values);
     });
+  }
+
+  /** Charge la liste des projets (filtre et libellé de la colonne « Projet »). */
+  refreshProjects(): void {
+    this.projets.list().subscribe({
+      next: (projects) => this.projects.set(projects),
+      error: () => this.projects.set([]),
+    });
+  }
+
+  /** Libellé du projet de rattachement d'un élément. */
+  projetLabel(projetId: number | null | undefined): string {
+    if (!projetId) {
+      return 'Catalogue global';
+    }
+    const projet = this.projects().find((item) => item.id === projetId);
+    return projet
+      ? `${projet.reference_affaire} — ${projet.nom}`
+      : `Projet #${projetId}`;
+  }
+
+  /** Bascule entre « tous les projets » et « uniquement le projet en cours ». */
+  setTousProjets(value: boolean): void {
+    this.tousProjets.set(value);
+    this.pageIndex.set(0);
+    this.load();
   }
 
   setCategorie(value: string): void {
@@ -171,27 +213,35 @@ export class CataloguePageComponent {
           return;
         }
         this.importing.set(true);
-        this.service.importYaml(selection.file, selection.useAi).subscribe({
-          next: (report) => {
-            this.report.set(report);
-            this.snackBar.open(
-              `Import terminé : ${report.created} créés, ${report.updated} mis à jour`,
-              'OK',
-              { duration: 5000 },
-            );
-            this.load();
-            this.refreshCategories();
-          },
-          complete: () => this.importing.set(false),
-          error: () => this.importing.set(false),
-        });
+        this.service
+          .importYaml(
+            selection.file,
+            selection.useAi,
+            this.projectContext.activeProjectId(),
+          )
+          .subscribe({
+            next: (report) => {
+              this.report.set(report);
+              this.snackBar.open(
+                `Import terminé : ${report.created} créés, ${report.updated} mis à jour`,
+                'OK',
+                { duration: 5000 },
+              );
+              this.load();
+              this.refreshCategories();
+            },
+            complete: () => this.importing.set(false),
+            error: () => this.importing.set(false),
+          });
       });
   }
 
   /** Analyse le document PDF, crée l'élément et l'ouvre en mode édition. */
   private importDocument(file: File): void {
     this.importing.set(true);
-    this.service.importDocument(file).subscribe({
+    this.service
+      .importDocument(file, this.projectContext.activeProjectId())
+      .subscribe({
       next: (element) => {
         this.importing.set(false);
         this.snackBar.open(
@@ -252,7 +302,9 @@ export class CataloguePageComponent {
       type: 'application/yaml',
     });
     this.importing.set(true);
-    this.service.importAnalysisYaml(file).subscribe({
+    this.service
+      .importAnalysisYaml(file, this.projectContext.activeProjectId())
+      .subscribe({
       next: (element) => {
         this.importing.set(false);
         this.snackBar.open(

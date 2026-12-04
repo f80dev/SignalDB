@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     deepseek_model: str = "deepseek-chat"
     anthropic_api_key: str = ""
     anthropic_model: str = "claude-3-5-sonnet-latest"
+    gemini_model: str = "gemini-2.5-flash"
 
     # Moteur IA lancé en mode copier / coller (prompt copié depuis le dialogue).
     manual_ai_provider: str = "deepseek"

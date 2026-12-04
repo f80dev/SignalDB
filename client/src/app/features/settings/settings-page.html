@@ -128,7 +128,7 @@
                 >
                   <mat-label>Moteur IA</mat-label>
                   <mat-select
-                    [value]="config.manual_ai_provider"
+                    [value]="manualEngine()"
                     (selectionChange)="selectManualProvider($event.value)"
                   >
                     @for (provider of manualProviders; track provider.value) {
@@ -138,9 +138,11 @@
                     }
                   </mat-select>
                 </mat-form-field>
+
                 <small class="text-hint">
                   Ce moteur est ouvert automatiquement au moment où le prompt est copié
-                  dans le dialogue « Copier / coller ».
+                  dans le dialogue « Copier / coller ». Ce choix est mémorisé dans les
+                  cookies du navigateur.
                 </small>
               </div>
             </div>

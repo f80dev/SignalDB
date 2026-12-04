@@ -15,17 +15,16 @@ from __future__ import annotations
 import logging
 import re
 from pathlib import Path
-from typing import Any
 
 from app.schemas.elements import ElementImageAnalysis
+from app.services import ai_client
+from app.services.ai_client import render_template
 from app.services.ai_settings import AiConfig, get_ai_config
 from app.services.element_vision import extract_json, normalize_analysis
 
 logger = logging.getLogger(__name__)
 
 PROMPT_PATH = Path(__file__).resolve().parent.parent / "analyse_element.md"
-
-PLACEHOLDER_RE = re.compile(r"\{\{\s*([A-Za-z0-9_]+)\s*\}\}")
 
 MAX_TEXT_CHARS = 60000
 MAX_DOCUMENT_NAME = 255
@@ -85,14 +84,6 @@ def load_template(path: Path | None = None) -> str:
         raise DocumentAnalysisError(f"prompt introuvable: {target}") from exc
 
 
-def render_template(template: str, values: dict[str, Any]) -> str:
-    def replace(match: re.Match[str]) -> str:
-        value = values.get(match.group(1))
-        return "" if value is None else str(value)
-
-    return PLACEHOLDER_RE.sub(replace, template)
-
-
 def build_prompt(
     *,
     document_text: str,
@@ -114,66 +105,20 @@ def build_prompt(
 # ---------------------------------------------------------------------------
 
 
-def _call_deepseek(config: AiConfig, prompt: str) -> str:
-    api_key = (config.deepseek_api_key or "").strip()
-    if not api_key:
-        raise DocumentAnalysisError(
-            "analyse de document non configurée : renseignez la clé DeepSeek"
-        )
-
-    from openai import OpenAI
-
-    client = OpenAI(api_key=api_key, base_url="https://api.deepseek.com")
-    try:
-        response = client.chat.completions.create(
-            model=config.deepseek_model,
-            messages=[{"role": "user", "content": prompt}],
-            response_format={"type": "json_object"},
-            temperature=0,
-        )
-    except Exception as exc:  # noqa: BLE001 - erreur traduite en erreur HTTP
-        raise DocumentAnalysisError(f"appel DeepSeek échoué: {exc}") from exc
-    return response.choices[0].message.content or ""
-
-
-def _call_claude(config: AiConfig, prompt: str) -> str:
-    api_key = (config.anthropic_api_key or "").strip()
-    if not api_key:
-        raise DocumentAnalysisError(
-            "analyse de document non configurée : renseignez la clé Anthropic"
-        )
-
-    import anthropic
-
-    client = anthropic.Anthropic(api_key=api_key)
-    try:
-        response = client.messages.create(
-            model=config.anthropic_model,
-            max_tokens=4096,
-            messages=[{"role": "user", "content": prompt}],
-        )
-    except Exception as exc:  # noqa: BLE001 - erreur traduite en erreur HTTP
-        raise DocumentAnalysisError(f"appel Claude échoué: {exc}") from exc
-    parts = [
-        getattr(block, "text", "")
-        for block in response.content
-        if getattr(block, "type", "") == "text"
-    ]
-    return "".join(parts)
-
-
 def call_model(prompt: str, config: AiConfig | None = None) -> str:
     """Appelle le fournisseur IA configuré et renvoie le texte de la réponse."""
     config = config or get_ai_config()
-    provider = (config.ai_provider or "").strip().lower()
-    if provider == "deepseek":
-        return _call_deepseek(config, prompt)
-    if provider == "claude":
-        return _call_claude(config, prompt)
-    raise DocumentAnalysisError(
-        "analyse de document indisponible : configurez un fournisseur IA "
-        "(DeepSeek ou Claude) dans les paramètres"
-    )
+    try:
+        return ai_client.call_model(
+            prompt,
+            config,
+            unsupported=(
+                "analyse de document indisponible : configurez un fournisseur IA "
+                "(DeepSeek ou Claude) dans les paramètres"
+            ),
+        )
+    except ai_client.AiCallError as exc:
+        raise DocumentAnalysisError(str(exc)) from exc
 
 
 # ---------------------------------------------------------------------------
@@ -198,9 +143,5 @@ def analyze_document(
     return ElementImageAnalysis(
         **data,
         provider=config.ai_provider,
-        model=(
-            config.deepseek_model
-            if (config.ai_provider or "").strip().lower() == "deepseek"
-            else config.anthropic_model
-        ),
+        model=config.provider_model,
     )

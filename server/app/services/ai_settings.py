@@ -35,12 +35,13 @@ PROVIDER_LABELS: dict[str, str] = {
 }
 
 # Moteurs IA utilisables en mode copier / coller (aucun appel serveur).
-ManualAiProvider = Literal["deepseek", "claude"]
-MANUAL_AI_PROVIDERS: tuple[ManualAiProvider, ...] = ("deepseek", "claude")
+ManualAiProvider = Literal["deepseek", "claude", "gemini"]
+MANUAL_AI_PROVIDERS: tuple[ManualAiProvider, ...] = ("deepseek", "claude", "gemini")
 
 MANUAL_PROVIDER_LABELS: dict[str, str] = {
     "deepseek": "DeepSeek",
     "claude": "Claude",
+    "gemini": "Gemini",
 }
 
 
@@ -57,11 +58,21 @@ class AiConfig:
     deepseek_model: str = "deepseek-chat"
     anthropic_api_key: str = ""
     anthropic_model: str = "claude-3-5-sonnet-latest"
+    gemini_model: str = "gemini-2.5-flash"
     manual_ai_provider: ManualAiProvider = "deepseek"
 
     @property
     def provider_label(self) -> str:
         return PROVIDER_LABELS.get(self.ai_provider, self.ai_provider)
+
+    @property
+    def provider_model(self) -> str:
+        """Modèle utilisé par le fournisseur actif (vide si aucun)."""
+        if self.ai_provider == "claude":
+            return self.anthropic_model
+        if self.ai_provider == "deepseek":
+            return self.deepseek_model
+        return ""
 
     @property
     def manual_provider_label(self) -> str:
@@ -73,6 +84,8 @@ class AiConfig:
         """Modèle du moteur IA lancé en mode copier / coller."""
         if self.manual_ai_provider == "claude":
             return self.anthropic_model
+        if self.manual_ai_provider == "gemini":
+            return self.gemini_model
         return self.deepseek_model
 
 
@@ -98,6 +111,7 @@ def _env_defaults() -> AiConfig:
         deepseek_model=(settings.deepseek_model or "deepseek-chat").strip(),
         anthropic_api_key=(settings.anthropic_api_key or "").strip(),
         anthropic_model=(settings.anthropic_model or "claude-3-5-sonnet-latest").strip(),
+        gemini_model=(settings.gemini_model or "gemini-2.5-flash").strip(),
         manual_ai_provider=manual_provider,  # type: ignore[arg-type]
     )
 
@@ -150,6 +164,10 @@ def get_ai_config() -> AiConfig:
                 stored.get("anthropic_model", defaults.anthropic_model) or ""
             ).strip()
             or defaults.anthropic_model,
+            gemini_model=str(
+                stored.get("gemini_model", defaults.gemini_model) or ""
+            ).strip()
+            or defaults.gemini_model,
             manual_ai_provider=manual_provider,  # type: ignore[arg-type]
         )
         _cache = config
@@ -185,6 +203,10 @@ def save_ai_config(values: dict[str, Any]) -> AiConfig:
                 values.get("anthropic_model", current.anthropic_model) or ""
             ).strip()
             or "claude-3-5-sonnet-latest",
+            gemini_model=str(
+                values.get("gemini_model", current.gemini_model) or ""
+            ).strip()
+            or "gemini-2.5-flash",
             manual_ai_provider=manual_provider,  # type: ignore[arg-type]
         )
         path = _config_path()
