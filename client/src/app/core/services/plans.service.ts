@@ -38,4 +38,8 @@ export class PlansService {
   patch(planId: number, payload: PlanPatch): Observable<Plan> {
     return this.http.patch<Plan>(`${this.base}/plans/${planId}`, payload);
   }
+
+  thumbnailUrl(planId: number): string {
+    return `${this.base}/plans/${planId}/thumbnail`;
+  }
 }

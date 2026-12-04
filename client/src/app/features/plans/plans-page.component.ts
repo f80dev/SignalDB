@@ -77,6 +77,10 @@ export class PlansPageComponent {
     });
   }
 
+  thumbnailUrl(planId: number): string {
+    return this.plansService.thumbnailUrl(planId);
+  }
+
   readValue(event: Event): string {
     return (event.target as HTMLInputElement).value;
   }

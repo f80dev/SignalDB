@@ -71,7 +71,7 @@ class Settings(BaseSettings):
         return path
 
     def ensure_storage(self) -> None:
-        for sub in ("pdfs", "plans"):
+        for sub in ("pdfs", "plans", "thumbs"):
             (self.storage_path / sub).mkdir(parents=True, exist_ok=True)
 
 

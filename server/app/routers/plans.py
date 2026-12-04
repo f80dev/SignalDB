@@ -5,6 +5,7 @@ import uuid
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -108,8 +109,10 @@ def upload_pdf(
     file_id = uuid.uuid4().hex
     pdf_dir = settings.storage_path / "pdfs" / str(projet_id)
     plan_dir = settings.storage_path / "plans" / str(projet_id)
+    thumb_dir = settings.storage_path / "thumbs" / str(projet_id)
     pdf_dir.mkdir(parents=True, exist_ok=True)
     plan_dir.mkdir(parents=True, exist_ok=True)
+    thumb_dir.mkdir(parents=True, exist_ok=True)
     pdf_path = pdf_dir / f"{file_id}.pdf"
 
     _save_upload(file, pdf_path)
@@ -130,7 +133,9 @@ def upload_pdf(
         )
 
     try:
-        rendered = pdf_service.render_pdf_to_png(pdf_path, plan_dir, dpi, file_id)
+        rendered = pdf_service.render_pdf_to_png(
+            pdf_path, plan_dir, dpi, file_id, thumb_dir=thumb_dir
+        )
     except Exception as exc:  # noqa: BLE001
         pdf_path.unlink(missing_ok=True)
         raise HTTPException(status_code=500, detail=f"PDF rendering failed: {exc}") from exc
@@ -188,6 +193,36 @@ def upload_pdf(
     for plan in plans:
         db.refresh(plan)
     return plans
+
+
+@router.get("/plans/{plan_id}/thumbnail")
+def get_plan_thumbnail(plan_id: int, db: Session = Depends(get_db)) -> FileResponse:
+    """Serve a small JPEG thumbnail of the plan (generated on demand)."""
+    plan = get_plan_or_404(db, plan_id)
+    if not plan.url_fichier:
+        raise HTTPException(status_code=404, detail="plan has no image")
+
+    source_name = Path(plan.url_fichier).name
+    source_path = settings.storage_path / "plans" / str(plan.projet_id) / source_name
+    if not source_path.exists():
+        raise HTTPException(status_code=404, detail="plan image not found")
+
+    thumb_path = (
+        settings.storage_path / "thumbs" / str(plan.projet_id) / f"{source_path.stem}.jpg"
+    )
+    if not thumb_path.exists():
+        try:
+            pdf_service.create_thumbnail(source_path, thumb_path)
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(
+                status_code=500, detail=f"thumbnail generation failed: {exc}"
+            ) from exc
+
+    return FileResponse(
+        thumb_path,
+        media_type="image/jpeg",
+        headers={"Cache-Control": "public, max-age=604800, immutable"},
+    )
 
 
 @router.patch("/plans/{plan_id}", response_model=PlanOut)

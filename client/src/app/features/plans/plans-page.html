@@ -62,7 +62,12 @@
           <mat-card appearance="outlined" class="plan-card">
             <div class="thumb">
               @if (plan.url_fichier) {
-                <img [src]="plan.url_fichier" [alt]="plan.intitule" loading="lazy" />
+                <img
+                  [src]="thumbnailUrl(plan.id)"
+                  [alt]="plan.intitule"
+                  loading="lazy"
+                  decoding="async"
+                />
               } @else {
                 <mat-icon>image_not_supported</mat-icon>
               }
