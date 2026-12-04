@@ -44,6 +44,7 @@ import {
   Modele3dFlow,
   Modele3dFlowService,
 } from './modele3d-flow.service';
+import {MatExpansionPanel, MatExpansionPanelHeader} from '@angular/material/expansion';
 
 type DimensionsValue = Record<string, unknown> | unknown[] | null;
 
@@ -69,6 +70,8 @@ const MAX_OBJ_BYTES = 4 * 1024 * 1024;
     LoadingComponent,
     EmptyStateComponent,
     Element3dViewerComponent,
+    MatExpansionPanel,
+    MatExpansionPanelHeader,
   ],
   templateUrl: './element-editor-page.html',
 })

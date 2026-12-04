@@ -45,17 +45,17 @@
       </button>
     </app-page-header>
 
-    @if (isCreation()) {
-      <p class="element-editor__projet-hint">
-        <mat-icon>folder_open</mat-icon>
-        @if (activeProject(); as project) {
-          Nouvel élément rattaché au projet
-          <strong>{{ project.reference_affaire }} — {{ project.nom }}</strong>
-        } @else {
-          Aucun projet sélectionné : l’élément sera ajouté au catalogue global.
-        }
-      </p>
-    }
+<!--    @if (isCreation()) {-->
+<!--      <p class="element-editor__projet-hint">-->
+<!--        <mat-icon>folder_open</mat-icon>-->
+<!--        @if (activeProject(); as project) {-->
+<!--          Nouvel élément rattaché au projet-->
+<!--          <strong>{{ project.reference_affaire }} — {{ project.nom }}</strong>-->
+<!--        } @else {-->
+<!--          Aucun projet sélectionné : l’élément sera ajouté au catalogue global.-->
+<!--        }-->
+<!--      </p>-->
+<!--    }-->
 
     @if (loading()) {
       <app-loading message="Chargement de l’élément…" />
@@ -77,7 +77,11 @@
         [formGroup]="form"
         (ngSubmit)="save()"
       >
-        <section class="element-vision" aria-labelledby="element-vision-title">
+
+
+        <mat-expansion-panel>
+          <mat-expansion-panel-header>Pré-remplir</mat-expansion-panel-header>
+            <section class="element-vision">
           <div class="element-vision__head">
             <h2 id="element-vision-title">
               <mat-icon aria-hidden="true">photo_camera</mat-icon>
@@ -353,6 +357,9 @@
             </div>
           }
         </section>
+        </mat-expansion-panel>
+
+
 
         <fieldset class="element-fieldset">
           <legend>Identification</legend>
