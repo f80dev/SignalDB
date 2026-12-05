@@ -25,6 +25,21 @@ export const MODES_POSE: ModePose[] = [
   'MAIN_COURANTE',
 ];
 
+/** Référence d'une couleur associée à un élément (charte ou libre). */
+export interface ElementCouleurRef {
+  nom?: string | null;
+  hex?: string | null;
+  reference?: string | null;
+}
+
+/** Référence d'une image associée à un élément (pictogramme, logo, visuel). */
+export interface ElementImageRef {
+  nom?: string | null;
+  chemin?: string | null;
+  format?: string | null;
+  variante?: string | null;
+}
+
 export interface ElementSignaletique {
   id: number;
   parent_element_id?: number | null;
@@ -40,6 +55,9 @@ export interface ElementSignaletique {
   dimensions_mm?: Record<string, unknown> | unknown[] | null;
   typographie_standard?: string | null;
   fixation_standard?: string | null;
+  description_support?: string | null;
+  couleurs_ref?: ElementCouleurRef[];
+  images_ref?: ElementImageRef[];
   environnement?: string | null;
   mode_pose?: string | null;
   nombre_faces?: number | null;
@@ -99,6 +117,9 @@ export interface ElementUpdate {
   dimensions_mm?: Record<string, unknown> | unknown[] | null;
   typographie_standard?: string | null;
   fixation_standard?: string | null;
+  description_support?: string | null;
+  couleurs_ref?: ElementCouleurRef[];
+  images_ref?: ElementImageRef[];
   environnement?: Environnement | null;
   mode_pose?: ModePose | null;
   nombre_faces?: number | null;
@@ -116,6 +137,9 @@ export interface ElementImageAnalysis {
   decoration_standard: string | null;
   typographie_standard: string | null;
   fixation_standard: string | null;
+  description_support: string | null;
+  couleurs_ref: ElementCouleurRef[];
+  images_ref: ElementImageRef[];
   environnement: Environnement | null;
   mode_pose: ModePose | null;
   nombre_faces: number | null;
@@ -146,6 +170,9 @@ export interface ElementCreatePayload {
   dimensions_mm?: Record<string, unknown> | unknown[] | null;
   typographie_standard?: string | null;
   fixation_standard?: string | null;
+  description_support?: string | null;
+  couleurs_ref?: ElementCouleurRef[];
+  images_ref?: ElementImageRef[];
   environnement?: Environnement | null;
   mode_pose?: ModePose | null;
   nombre_faces?: number | null;

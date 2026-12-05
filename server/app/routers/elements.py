@@ -410,6 +410,13 @@ def _create_element_from_analysis(
         decoration_standard=analysis.decoration_standard,
         typographie_standard=analysis.typographie_standard,
         fixation_standard=analysis.fixation_standard,
+        description_support=analysis.description_support,
+        couleurs_ref=[
+            couleur.model_dump(exclude_none=True) for couleur in analysis.couleurs_ref
+        ],
+        images_ref=[
+            image.model_dump(exclude_none=True) for image in analysis.images_ref
+        ],
         environnement=analysis.environnement,
         mode_pose=analysis.mode_pose,
         nombre_faces=analysis.nombre_faces,

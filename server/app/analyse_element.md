@@ -10,12 +10,12 @@ Analyse le document joint et extrais les paramètres nécessaires à la créatio
 Réponds UNIQUEMENT par un objet JSON valide, sans texte autour, de la forme :
 
 {"code_element": null, "titre": null, "categorie": null, "code_support": null,
-"support_materiau": null, "decoration_standard": null,
-"typographie_standard": null, "fixation_standard": null,
-"environnement": null, "mode_pose": null, "nombre_faces": null,
-""
-"hauteur_pose_pmr_mm": null, "dimensions_mm": null, "est_modulable": null,
-"champs_deduits": [], "notes": [], "confiance": 0.0}
+ "support_materiau": null, "decoration_standard": null,
+ "typographie_standard": null, "fixation_standard": null,
+ "description_support": null, "couleurs_ref": [], "images_ref": [],
+ "environnement": null, "mode_pose": null, "nombre_faces": null,
+ "hauteur_pose_pmr_mm": null, "dimensions_mm": null, "est_modulable": null,
+ "champs_deduits": [], "notes": [], "confiance": 0.0}
 
 Règles :
 - Le document peut décrire plusieurs éléments : extrais l'élément principal, le
@@ -39,6 +39,17 @@ Règles :
   modules assemblés.
 - support_materiau, decoration_standard, typographie_standard,
   fixation_standard : caractéristiques techniques décrites dans le document.
+- description_support : description libre du support (nature, matériau,
+  finition, graphismes, usage), rédigée à partir du document ; null si le
+  document ne décrit pas le support.
+- couleurs_ref : ensemble de couleurs associées à l'élément, sous forme d'une
+  liste d'objets {"nom": "Bleu signal", "hex": "#0055A4", "reference": "RAL 5015"}
+  — reprends les références colorimétriques citées (RAL, Pantone, NCS, hex) et
+  les couleurs nommées ; liste vide si le document n'en mentionne aucune.
+- images_ref : ensemble d'images associées (pictogrammes, logos, visuels,
+  fichiers d'images cités), sous forme d'une liste d'objets
+  {"nom": "Pictogramme sortie", "chemin": "sortie.svg", "format": "svg",
+  "variante": null} ; liste vide si le document n'en mentionne aucune.
 - champs_deduits : liste des noms de champs déduits par raisonnement plutôt que
   lus explicitement dans le document.
 - notes : courtes remarques utiles à l'opérateur (cotes absentes, document

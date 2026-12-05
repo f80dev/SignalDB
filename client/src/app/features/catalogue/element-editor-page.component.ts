@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  computed,
   inject,
   signal,
   WritableSignal,
@@ -10,6 +11,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -22,7 +24,9 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { Observable } from 'rxjs';
 import {
   ElementCreatePayload,
+  ElementCouleurRef,
   ElementImageAnalysis,
+  ElementImageRef,
   ElementModele3D,
   ElementModele3DMeta,
   ElementSignaletique,
@@ -33,6 +37,7 @@ import {
 import { ElementsService } from '../../core/services/elements.service';
 import { ProjectContextService } from '../../core/services/project-context.service';
 import { errorDetail } from '../../core/utils/http-error';
+import { PALETTE_GROUPS } from '../projets/charte-palette';
 import { ConfirmDialogComponent } from '../../shared/confirm-dialog.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { LoadingComponent } from '../../shared/loading.component';
@@ -62,6 +67,7 @@ const MAX_OBJ_BYTES = 4 * 1024 * 1024;
     MatInputModule,
     MatSelectModule,
     MatCheckboxModule,
+    MatChipsModule,
     MatButtonModule,
     MatIconModule,
     MatTooltipModule,
@@ -143,10 +149,75 @@ export class ElementEditorPageComponent {
     fixation_standard: [''],
     typographie_standard: ['', [Validators.maxLength(120)]],
     decoration_standard: [''],
+    description_support: [''],
+    couleurs_ref: [[] as ElementCouleurRef[]],
+    images_ref: [[] as ElementImageRef[]],
     dimensions_mm: [''],
     prix_unitaire_ref_ht: [null as number | null, [Validators.min(0)]],
     est_modulable: [false],
   });
+
+  /** Couleurs proposées : charte du projet actif puis palettes de référence. */
+  readonly couleurOptions = computed<
+    { label: string; value: ElementCouleurRef }[]
+  >(() => {
+    const options: { label: string; value: ElementCouleurRef }[] = [];
+    const charte = this.projectContext.activeProject()?.nuancier_charte;
+    for (const couleur of charte?.couleurs ?? []) {
+      options.push({
+        label: couleur.hex ? `${couleur.nom} (${couleur.hex})` : couleur.nom,
+        value: {
+          nom: couleur.nom,
+          hex: couleur.hex,
+          reference: couleur.reference,
+        },
+      });
+    }
+    for (const groupe of PALETTE_GROUPS) {
+      for (const couleur of groupe.colors) {
+        options.push({
+          label: `${couleur.nom} (${couleur.hex}) — ${groupe.label}`,
+          value: { nom: couleur.nom, hex: couleur.hex, reference: null },
+        });
+      }
+    }
+    return options;
+  });
+
+  /** Images proposées : représentations des pictogrammes de la charte. */
+  readonly imageOptions = computed<
+    { label: string; value: ElementImageRef }[]
+  >(() => {
+    const options: { label: string; value: ElementImageRef }[] = [];
+    const charte = this.projectContext.activeProject()?.nuancier_charte;
+    for (const pictogramme of charte?.pictogrammes ?? []) {
+      for (const representation of pictogramme.representations ?? []) {
+        options.push({
+          label: representation.variante
+            ? `${pictogramme.nom} — ${representation.variante}`
+            : pictogramme.nom,
+          value: {
+            nom: pictogramme.nom,
+            chemin: representation.chemin,
+            format: representation.format,
+            variante: representation.variante,
+          },
+        });
+      }
+    }
+    return options;
+  });
+
+  /** Couleur sélectionnée dans la liste déroulante (non encore ajoutée). */
+  readonly couleurSelection = signal<ElementCouleurRef | null>(null);
+  /** Image sélectionnée dans la liste déroulante (non encore ajoutée). */
+  readonly imageSelection = signal<ElementImageRef | null>(null);
+  /** Saisie libre d'une couleur (nom et code hexadécimal). */
+  readonly couleurNom = signal('');
+  readonly couleurHex = signal('');
+  /** Saisie libre d'une image (nom et chemin). */
+  readonly imageNom = signal('');
+  readonly imageChemin = signal('');
 
   constructor() {
     this.form.valueChanges
@@ -577,6 +648,121 @@ export class ElementEditorPageComponent {
     });
   }
 
+  /** Ajoute une couleur issue de la liste déroulante. */
+  onCouleurSelected(couleur: ElementCouleurRef | null): void {
+    if (couleur) {
+      this.addCouleur(couleur);
+    }
+    this.couleurSelection.set(null);
+  }
+
+  /** Ajoute une couleur à l'ensemble associé à l'élément. */
+  addCouleur(couleur: ElementCouleurRef): void {
+    const courant = this.form.controls.couleurs_ref.value ?? [];
+    const identique = courant.some(
+      (existant) =>
+        (couleur.hex && existant.hex === couleur.hex) ||
+        (couleur.nom && existant.nom === couleur.nom),
+    );
+    if (identique) {
+      return;
+    }
+    this.form.controls.couleurs_ref.setValue([
+      ...courant,
+      {
+        nom: couleur.nom ?? null,
+        hex: couleur.hex ?? null,
+        reference: couleur.reference ?? null,
+      },
+    ]);
+  }
+
+  /** Retire une couleur de l'ensemble associé à l'élément. */
+  removeCouleur(index: number): void {
+    const courant = this.form.controls.couleurs_ref.value ?? [];
+    this.form.controls.couleurs_ref.setValue(
+      courant.filter((_, position) => position !== index),
+    );
+  }
+
+  /** Ajoute une couleur saisie librement (nom + code hexadécimal). */
+  addCouleurLibre(): void {
+    const hex = this.couleurHex().trim();
+    const nom = this.couleurNom().trim();
+    if (!hex && !nom) {
+      return;
+    }
+    this.addCouleur({ nom: nom || null, hex: hex || null, reference: null });
+    this.couleurNom.set('');
+    this.couleurHex.set('');
+  }
+
+  /** Ajoute une image issue de la liste déroulante. */
+  onImageSelected(image: ElementImageRef | null): void {
+    if (image) {
+      this.addImage(image);
+    }
+    this.imageSelection.set(null);
+  }
+
+  /** Ajoute une image à l'ensemble associé à l'élément. */
+  addImage(image: ElementImageRef): void {
+    const courant = this.form.controls.images_ref.value ?? [];
+    const identique = courant.some(
+      (existant) =>
+        (image.chemin && existant.chemin === image.chemin) ||
+        (image.nom && existant.nom === image.nom),
+    );
+    if (identique) {
+      return;
+    }
+    this.form.controls.images_ref.setValue([
+      ...courant,
+      {
+        nom: image.nom ?? null,
+        chemin: image.chemin ?? null,
+        format: image.format ?? null,
+        variante: image.variante ?? null,
+      },
+    ]);
+  }
+
+  /** Retire une image de l'ensemble associé à l'élément. */
+  removeImage(index: number): void {
+    const courant = this.form.controls.images_ref.value ?? [];
+    this.form.controls.images_ref.setValue(
+      courant.filter((_, position) => position !== index),
+    );
+  }
+
+  /** Ajoute une image saisie librement (nom + chemin). */
+  addImageLibre(): void {
+    const chemin = this.imageChemin().trim();
+    const nom = this.imageNom().trim();
+    if (!chemin && !nom) {
+      return;
+    }
+    this.addImage({ nom: nom || null, chemin: chemin || null });
+    this.imageNom.set('');
+    this.imageChemin.set('');
+  }
+
+  /** Libellé lisible d'une couleur associée. */
+  couleurLabel(couleur: ElementCouleurRef): string {
+    const parts = [couleur.nom, couleur.hex, couleur.reference].filter(
+      (part): part is string => !!part,
+    );
+    return parts.length > 0 ? parts.join(' · ') : 'Couleur';
+  }
+
+  /** Libellé lisible d'une image associée. */
+  imageLabel(image: ElementImageRef): string {
+    const parts = [image.nom, image.chemin, image.variante].filter(
+      (part): part is string => !!part,
+    );
+    return parts.length > 0 ? parts.join(' · ') : 'Image';
+  }
+
   save(): void {
     if (this.saving()) {
       return;
@@ -666,6 +852,9 @@ export class ElementEditorPageComponent {
       fixation_standard: this.text(raw.fixation_standard),
       typographie_standard: this.text(raw.typographie_standard),
       decoration_standard: this.text(raw.decoration_standard),
+      description_support: this.text(raw.description_support),
+      couleurs_ref: raw.couleurs_ref ?? [],
+      images_ref: raw.images_ref ?? [],
       environnement: (raw.environnement ?? null) as ElementCreatePayload['environnement'],
       mode_pose: (raw.mode_pose ?? null) as ElementCreatePayload['mode_pose'],
       nombre_faces: raw.nombre_faces,
@@ -711,6 +900,13 @@ export class ElementEditorPageComponent {
     set('fixation_standard', analysis.fixation_standard);
     set('typographie_standard', analysis.typographie_standard);
     set('decoration_standard', analysis.decoration_standard);
+    set('description_support', analysis.description_support);
+    if (Array.isArray(analysis.couleurs_ref) && analysis.couleurs_ref.length > 0) {
+      set('couleurs_ref', analysis.couleurs_ref);
+    }
+    if (Array.isArray(analysis.images_ref) && analysis.images_ref.length > 0) {
+      set('images_ref', analysis.images_ref);
+    }
     set('environnement', analysis.environnement);
     set('mode_pose', analysis.mode_pose);
     set('nombre_faces', analysis.nombre_faces);
@@ -757,6 +953,9 @@ export class ElementEditorPageComponent {
         fixation_standard: element?.fixation_standard ?? '',
         typographie_standard: element?.typographie_standard ?? '',
         decoration_standard: element?.decoration_standard ?? '',
+        description_support: element?.description_support ?? '',
+        couleurs_ref: element?.couleurs_ref ?? [],
+        images_ref: element?.images_ref ?? [],
         dimensions_mm: element?.dimensions_mm
           ? JSON.stringify(element.dimensions_mm, null, 2)
           : '',
@@ -827,6 +1026,17 @@ export class ElementEditorPageComponent {
       this.text(raw.decoration_standard),
       element.decoration_standard,
     );
+    assign(
+      'description_support',
+      this.text(raw.description_support),
+      element.description_support,
+    );
+    assign(
+      'couleurs_ref',
+      raw.couleurs_ref ?? [],
+      element.couleurs_ref ?? [],
+    );
+    assign('images_ref', raw.images_ref ?? [], element.images_ref ?? []);
     assign(
       'environnement',
       (raw.environnement ?? null) as ElementUpdate['environnement'],

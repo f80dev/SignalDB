@@ -118,7 +118,7 @@
           <ng-container matColumnDef="projet">
             <th mat-header-cell *matHeaderCellDef>Projet</th>
             <td mat-cell *matCellDef="let element">
-              <span class="chip">{{ projetLabel(element.projet_id) }}</span>
+              {{ projetLabel(element.projet_id) }}
             </td>
           </ng-container>
           <ng-container matColumnDef="support">

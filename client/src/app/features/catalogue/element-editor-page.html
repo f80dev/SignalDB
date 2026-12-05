@@ -544,9 +544,143 @@
               ></textarea>
             </mat-form-field>
 
+            <mat-form-field appearance="outline" class="element-grid--full">
+              <mat-label>Description du support</mat-label>
+              <textarea
+                matInput
+                rows="3"
+                formControlName="description_support"
+              ></textarea>
+              <mat-hint>
+                Nature, matériau, finition et graphismes du support.
+              </mat-hint>
+            </mat-form-field>
+
             <mat-checkbox formControlName="est_modulable" class="element-grid--full">
               Élément modulable
             </mat-checkbox>
+          </div>
+        </fieldset>
+
+        <fieldset class="element-fieldset">
+          <legend>Charte &amp; visuels</legend>
+          <div class="element-grid">
+            <mat-form-field appearance="outline" class="element-grid--full">
+              <mat-label>Ajouter une couleur</mat-label>
+              <mat-select
+                placeholder="Couleurs de la charte et palettes de référence"
+                (selectionChange)="onCouleurSelected($event.value)"
+              >
+                @for (option of couleurOptions(); track option.label) {
+                  <mat-option [value]="option.value">{{ option.label }}</mat-option>
+                }
+              </mat-select>
+              <mat-hint>
+                La charte du projet actif est proposée en premier.
+              </mat-hint>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Couleur (nom)</mat-label>
+              <input
+                matInput
+                [value]="couleurNom()"
+                (input)="couleurNom.set($any($event.target).value)"
+              />
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Couleur (code hexa)</mat-label>
+              <input
+                matInput
+                placeholder="#1B5EA8"
+                maxlength="7"
+                [value]="couleurHex()"
+                (input)="couleurHex.set($any($event.target).value)"
+              />
+            </mat-form-field>
+
+            <div class="element-grid--full element-refs__actions">
+              <button
+                mat-stroked-button
+                type="button"
+                (click)="addCouleurLibre()"
+              >
+                Ajouter la couleur saisie
+              </button>
+            </div>
+
+            <mat-chip-grid
+              class="element-grid--full"
+              aria-label="Couleurs associées à l'élément"
+            >
+              @for (couleur of form.controls.couleurs_ref.value ?? []; track $index) {
+                <mat-chip-row [removable]="true" (removed)="removeCouleur($index)">
+                  {{ couleurLabel(couleur) }}
+                  <button matChipRemove>
+                    <mat-icon>cancel</mat-icon>
+                  </button>
+                </mat-chip-row>
+              }
+            </mat-chip-grid>
+
+            <mat-form-field appearance="outline" class="element-grid--full">
+              <mat-label>Ajouter une image</mat-label>
+              <mat-select
+                placeholder="Pictogrammes de la charte"
+                (selectionChange)="onImageSelected($event.value)"
+              >
+                @for (option of imageOptions(); track option.label) {
+                  <mat-option [value]="option.value">{{ option.label }}</mat-option>
+                }
+              </mat-select>
+              <mat-hint>
+                Les visuels de la charte du projet actif sont proposés ici.
+              </mat-hint>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Image (nom)</mat-label>
+              <input
+                matInput
+                [value]="imageNom()"
+                (input)="imageNom.set($any($event.target).value)"
+              />
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Image (chemin)</mat-label>
+              <input
+                matInput
+                placeholder="pictogrammes/sortie.svg"
+                [value]="imageChemin()"
+                (input)="imageChemin.set($any($event.target).value)"
+              />
+            </mat-form-field>
+
+            <div class="element-grid--full element-refs__actions">
+              <button
+                mat-stroked-button
+                type="button"
+                (click)="addImageLibre()"
+              >
+                Ajouter l'image saisie
+              </button>
+            </div>
+
+            <mat-chip-grid
+              class="element-grid--full"
+              aria-label="Images associées à l'élément"
+            >
+              @for (image of form.controls.images_ref.value ?? []; track $index) {
+                <mat-chip-row [removable]="true" (removed)="removeImage($index)">
+                  {{ imageLabel(image) }}
+                  <button matChipRemove>
+                    <mat-icon>cancel</mat-icon>
+                  </button>
+                </mat-chip-row>
+              }
+            </mat-chip-grid>
           </div>
         </fieldset>
 

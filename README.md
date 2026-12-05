@@ -518,7 +518,10 @@ Contraintes : `UNIQUE (projet_id, code_plan, indice)` et `UNIQUE (id, projet_id)
 
 **`elements_signaletique`** — `code_element` (unique), `code_support`,
 `categorie`, `titre`, matériaux, `dimensions_mm` (JSONB), `typographie_standard`,
-`fixation_standard`, `environnement` (`INTERIEUR`/`EXTERIEUR`/`MIXTE`),
+`fixation_standard`, `description_support`, `couleurs_ref` (JSONB — ensemble de
+couleurs associées : `{nom, hex, reference}`), `images_ref` (JSONB — ensemble
+d'images associées : `{nom, chemin, format, variante}`),
+`environnement` (`INTERIEUR`/`EXTERIEUR`/`MIXTE`),
 `mode_pose` (9 valeurs), `nombre_faces`, `poids_kg`, accessibilité PMR
 (`hauteur_pose_pmr_mm`, `distance_visibilite_m`, `distance_lisibilite_m`,
 `hauteur_caractere_min_mm`, `contraste_min_pct`, `braille_obligatoire`…),

@@ -21,6 +21,9 @@ CREATE TABLE IF NOT EXISTS elements_signaletique (
     dimensions_mm               JSONB        DEFAULT '{}'::jsonb,
     typographie_standard        VARCHAR(120),
     fixation_standard           TEXT,
+    description_support         TEXT,                          -- Description libre du support (nature, finition, usage)
+    couleurs_ref                JSONB        DEFAULT '[]'::jsonb, -- Ensemble de couleurs associées : [{"nom","hex","reference"}]
+    images_ref                  JSONB        DEFAULT '[]'::jsonb, -- Ensemble d'images associées : [{"nom","chemin","format","variante"}]
     environnement               VARCHAR(20)  DEFAULT 'INTERIEUR'
     CHECK (environnement IN ('INTERIEUR', 'EXTERIEUR', 'MIXTE')),
     mode_pose                   VARCHAR(40)
@@ -78,6 +81,12 @@ CREATE TABLE IF NOT EXISTS elements_signaletique (
 ALTER TABLE elements_signaletique ADD COLUMN IF NOT EXISTS modele_3d_obj TEXT;
 ALTER TABLE elements_signaletique ADD COLUMN IF NOT EXISTS modele_3d_palette JSONB DEFAULT '{}'::jsonb;
 ALTER TABLE elements_signaletique ADD COLUMN IF NOT EXISTS modele_3d_meta JSONB DEFAULT '{}'::jsonb;
+
+-- Ajout rétrocompatible des références charte (couleurs, images) et de la
+-- description du support sur une base déjà existante
+ALTER TABLE elements_signaletique ADD COLUMN IF NOT EXISTS description_support TEXT;
+ALTER TABLE elements_signaletique ADD COLUMN IF NOT EXISTS couleurs_ref JSONB DEFAULT '[]'::jsonb;
+ALTER TABLE elements_signaletique ADD COLUMN IF NOT EXISTS images_ref JSONB DEFAULT '[]'::jsonb;
 
 -- 2. PROJETS (ÉTABLISSEMENT, CLIENT, CHARTE GRAPHIQUE)
 CREATE TABLE IF NOT EXISTS projets (

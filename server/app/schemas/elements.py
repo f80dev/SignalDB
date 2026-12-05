@@ -42,6 +42,27 @@ MODES_POSE = (
 )
 
 
+class ElementCouleurRef(BaseModel):
+    """Référence d'une couleur associée à un élément de signalétique."""
+
+    nom: str | None = Field(default=None, max_length=120)
+    hex: str | None = Field(default=None, max_length=20)
+    reference: str | None = Field(default=None, max_length=120)
+
+
+class ElementImageRef(BaseModel):
+    """Référence d'une image associée à un élément de signalétique."""
+
+    nom: str | None = Field(default=None, max_length=120)
+    chemin: str | None = Field(default=None, max_length=500)
+    format: str | None = Field(default=None, max_length=20)
+    variante: str | None = Field(default=None, max_length=60)
+
+
+MAX_COULEURS_REF = 50
+MAX_IMAGES_REF = 50
+
+
 class ElementOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -58,6 +79,9 @@ class ElementOut(BaseModel):
     dimensions_mm: dict | list | None = None
     typographie_standard: str | None = None
     fixation_standard: str | None = None
+    description_support: str | None = None
+    couleurs_ref: list[ElementCouleurRef] = Field(default_factory=list)
+    images_ref: list[ElementImageRef] = Field(default_factory=list)
     environnement: str | None = None
     mode_pose: str | None = None
     nombre_faces: int | None = None
@@ -106,6 +130,13 @@ class ElementCreate(BaseModel):
     dimensions_mm: dict | list | None = None
     typographie_standard: str | None = Field(default=None, max_length=120)
     fixation_standard: str | None = None
+    description_support: str | None = None
+    couleurs_ref: list[ElementCouleurRef] = Field(
+        default_factory=list, max_length=MAX_COULEURS_REF
+    )
+    images_ref: list[ElementImageRef] = Field(
+        default_factory=list, max_length=MAX_IMAGES_REF
+    )
     environnement: Environnement | None = "INTERIEUR"
     mode_pose: ModePose | None = None
     nombre_faces: int | None = Field(default=1, ge=1)
@@ -151,6 +182,13 @@ class ElementUpdate(BaseModel):
     dimensions_mm: dict | list | None = None
     typographie_standard: str | None = Field(default=None, max_length=120)
     fixation_standard: str | None = None
+    description_support: str | None = None
+    couleurs_ref: list[ElementCouleurRef] = Field(
+        default_factory=list, max_length=MAX_COULEURS_REF
+    )
+    images_ref: list[ElementImageRef] = Field(
+        default_factory=list, max_length=MAX_IMAGES_REF
+    )
     environnement: Environnement | None = None
     mode_pose: ModePose | None = None
     nombre_faces: int | None = Field(default=None, ge=1)
@@ -223,6 +261,9 @@ class ElementImageAnalysis(BaseModel):
     decoration_standard: str | None = None
     typographie_standard: str | None = None
     fixation_standard: str | None = None
+    description_support: str | None = None
+    couleurs_ref: list[ElementCouleurRef] = Field(default_factory=list)
+    images_ref: list[ElementImageRef] = Field(default_factory=list)
     environnement: Environnement | None = None
     mode_pose: ModePose | None = None
     nombre_faces: int | None = None

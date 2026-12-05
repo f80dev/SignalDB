@@ -294,6 +294,7 @@ def map_detailed_item(item: dict[str, Any]) -> dict[str, Any]:
                     break
 
     couleur_texte = None
+    couleurs_ref: list[dict[str, Any]] = []
     couleurs = graphisme.get("couleurs")
     if isinstance(couleurs, list):
         parts = []
@@ -306,7 +307,37 @@ def map_detailed_item(item: dict[str, Any]) -> dict[str, Any]:
                 parts.append(f"{zone} : {reference}")
             elif reference:
                 parts.append(reference)
+            if not zone and not reference:
+                continue
+            entree: dict[str, Any] = {
+                "nom": zone,
+                "hex": None,
+                "reference": reference,
+            }
+            if reference and reference.startswith("#"):
+                entree["hex"] = reference
+                entree["reference"] = None
+            couleurs_ref.append(entree)
         couleur_texte = " ; ".join(parts) or None
+
+    images_ref: list[dict[str, Any]] = []
+    images = graphisme.get("images")
+    if isinstance(images, list):
+        for image in images:
+            if not isinstance(image, dict):
+                continue
+            nom_image = _clean_str(image.get("nom"), 120)
+            chemin = _clean_str(image.get("chemin"), 500)
+            if not nom_image and not chemin:
+                continue
+            images_ref.append(
+                {
+                    "nom": nom_image,
+                    "chemin": chemin,
+                    "format": _clean_str(image.get("format"), 20),
+                    "variante": _clean_str(image.get("variante"), 60),
+                }
+            )
 
     decoration_parts = [
         _clean_str(technique.get("finition")),
@@ -329,6 +360,9 @@ def map_detailed_item(item: dict[str, Any]) -> dict[str, Any]:
     description = _clean_str(item.get("description"))
     if description:
         specs_structure["description"] = description
+    description_support = _clean_str(item.get("description_support"), 4000) or description
+    if description_support:
+        specs_structure["description_support"] = description_support
     if technique:
         specs_structure["technique"] = technique
     if graphisme:
@@ -354,6 +388,9 @@ def map_detailed_item(item: dict[str, Any]) -> dict[str, Any]:
         "dimensions_mm": dimensions,
         "typographie_standard": _clean_str(graphisme.get("typographie"), 120),
         "fixation_standard": _clean_str(technique.get("mode_fixation")),
+        "description_support": description_support,
+        "couleurs_ref": couleurs_ref or None,
+        "images_ref": images_ref or None,
         "nombre_faces": nombre_faces,
         "est_modulable": modulaire,
         "type_eclairage": type_eclairage,

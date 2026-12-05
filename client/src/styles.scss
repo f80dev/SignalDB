@@ -46,12 +46,10 @@ body {
   max-width: 300px;
 }
 
-
 app-root {
   display: block;
   height: 100%;
 }
-
 
 * {
   box-sizing: border-box;
@@ -278,7 +276,6 @@ app-shell {
     }
   }
 
-
   a.active {
     background: var(--mat-sys-secondary-container);
   }
@@ -393,6 +390,180 @@ app-project-editor-page {
   gap: 16px;
   flex-wrap: wrap;
   margin-bottom: 16px;
+}
+
+.charte-toolbar__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* --- Outils de palette (génération / sélection) --- */
+.palette-tool {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.palette-tool__controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.palette-tool__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.palette-tool__label {
+  min-width: 140px;
+  font: var(--mat-sys-label-large);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.palette-tool__value,
+.palette-tool__hex {
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+  font-variant-numeric: tabular-nums;
+}
+
+.palette-tool__schemes {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.palette-tool__scheme--active {
+  border-color: var(--mat-sys-primary);
+  color: var(--mat-sys-primary);
+}
+
+.palette-tool__preview {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+}
+
+.palette-tool__swatch {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 10px;
+  background: var(--mat-sys-surface-container-lowest);
+}
+
+.palette-tool__chip {
+  display: block;
+  width: 100%;
+  height: 48px;
+  border-radius: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+}
+
+.palette-tool__swatch-name {
+  font: var(--mat-sys-body-medium);
+}
+
+.palette-tool__swatch-hex {
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.palette-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.palette-picker__search {
+  width: 100%;
+}
+
+.palette-picker__groups {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.palette-picker__group--active {
+  border-color: var(--mat-sys-primary);
+  color: var(--mat-sys-primary);
+}
+
+.palette-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.palette-picker__swatch {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 10px;
+  background: var(--mat-sys-surface-container-lowest);
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+}
+
+.palette-picker__swatch--selected {
+  border-color: var(--mat-sys-primary);
+  outline: 2px solid var(--mat-sys-primary);
+}
+
+.palette-picker__chip {
+  display: block;
+  width: 100%;
+  height: 40px;
+  border-radius: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+}
+
+.palette-picker__name {
+  font: var(--mat-sys-body-medium);
+}
+
+.palette-picker__hex {
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.palette-picker__summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.charte-color-tabs {
+  margin-top: 16px;
+}
+
+.charte-tab__label {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.swatch__chip--tab {
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
 }
 
 .charte-list {
@@ -538,7 +709,6 @@ app-project-editor-page {
   word-break: break-all;
 }
 
-
 /* ==========================================================================
    6. Module « plans »
    ========================================================================== */
@@ -558,7 +728,9 @@ app-plans-page {
     text-align: center;
     cursor: pointer;
     background: var(--mat-sys-surface-container-low);
-    transition: background 0.15s ease, border-color 0.15s ease;
+    transition:
+      background 0.15s ease,
+      border-color 0.15s ease;
   }
 
   .dropzone.dragging {
@@ -948,6 +1120,16 @@ app-element-editor-page .element-error {
   font: var(--mat-sys-body-small);
 }
 
+app-element-editor-page .element-refs__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -4px;
+}
+
+app-element-editor-page mat-chip-grid {
+  margin-bottom: 8px;
+}
+
 app-element-editor-page .element-3d {
   height: 420px;
   margin: 12px 0 16px;
@@ -1081,9 +1263,6 @@ app-import-yaml-dialog {
    8. Module « implantation » (éditeur de plan)
    ========================================================================== */
 
-
-
-
 app-implantation-page {
   .editor {
     display: grid;
@@ -1133,8 +1312,6 @@ app-implantation-page {
     background: var(--mat-sys-primary-container);
   }
 
-
-
   .pane {
     background: var(--mat-sys-surface-container-low);
     border-radius: 14px;
@@ -1175,7 +1352,6 @@ app-implantation-page {
     gap: 6px;
   }
 
-
   .element-row {
     display: flex;
     align-items: center;
@@ -1208,7 +1384,6 @@ app-implantation-page {
   }
 
   .element-item {
-
     display: flex;
     align-items: center;
     gap: 10px;
@@ -1276,7 +1451,6 @@ app-implantation-page {
     word-break: break-word;
   }
 
-
   .element-item .support {
     min-width: 30px;
     height: 30px;
@@ -1342,7 +1516,6 @@ app-implantation-page {
     gap: 0;
   }
 
-
   .viewport {
     position: relative;
     flex: 1;
@@ -1405,7 +1578,7 @@ app-implantation-page {
     height: 42px;
   }
 
-  .right   .ai-report {
+  .right .ai-report {
     margin: 0 14px 8px;
     padding: 8px 10px;
     border: 1px solid var(--mat-sys-outline-variant);
@@ -1563,7 +1736,6 @@ app-implantation-page {
       min-height: 60vh;
     }
   }
-
 }
 
 /* ==========================================================================
@@ -1741,7 +1913,6 @@ app-implantation-page {
   font-size: 13px;
   color: var(--mat-sys-on-surface-variant);
 }
-
 
 /* --- Boîte de dialogue prompt IA (copier / coller) --- */
 .prompt-clipboard {

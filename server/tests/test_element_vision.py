@@ -87,6 +87,67 @@ def test_normalize_accepts_nested_element_key():
     assert result["titre"] == "TOTEM ACCUEIL"
 
 
+def test_normalize_extracts_charter_references():
+    payload = {
+        "description_support": "  Panneau aluminium anodisé, sérigraphie 2 faces  ",
+        "couleurs_ref": [
+            {"nom": "Bleu signal", "hex": "#0055A4", "reference": "RAL 5015"},
+            {"nom": "Blanc", "hex": None, "reference": None},
+            {"": "", "hex": None, "reference": None},
+        ],
+        "images_ref": [
+            {"nom": "Logo", "chemin": "logos/hopital.svg", "format": "svg"},
+            "sortie.svg",
+        ],
+        "champs_deduits": ["couleurs_ref", "images_ref", "inconnu"],
+    }
+
+    result = normalize_analysis(payload)
+
+    assert result["description_support"] == "Panneau aluminium anodisé, sérigraphie 2 faces"
+    assert result["couleurs_ref"] == [
+        {"nom": "Bleu signal", "hex": "#0055A4", "reference": "RAL 5015"},
+        {"nom": "Blanc", "hex": None, "reference": None},
+    ]
+    assert result["images_ref"] == [
+        {
+            "nom": "Logo",
+            "chemin": "logos/hopital.svg",
+            "format": "svg",
+            "variante": None,
+        },
+        {"nom": None, "chemin": "sortie.svg", "format": None, "variante": None},
+    ]
+    assert result["champs_deduits"] == ["couleurs_ref", "images_ref"]
+
+
+def test_normalize_accepts_plain_colour_and_image_strings():
+    result = normalize_analysis(
+        {"couleurs_ref": ["#FFFFFF", "RAL 7016"], "images_ref": "logo.png"}
+    )
+
+    assert result["couleurs_ref"] == [
+        {"nom": None, "hex": "#FFFFFF", "reference": None},
+        {"nom": None, "hex": None, "reference": "RAL 7016"},
+    ]
+    # une valeur unique n'est pas une liste : l'ensemble reste vide
+    assert result["images_ref"] == []
+
+
+def test_normalize_ignores_malformed_charter_references():
+    result = normalize_analysis(
+        {
+            "description_support": None,
+            "couleurs_ref": "pas une liste",
+            "images_ref": {"nom": "objet"},
+        }
+    )
+
+    assert result["description_support"] is None
+    assert result["couleurs_ref"] == []
+    assert result["images_ref"] == []
+
+
 def test_normalize_rejects_non_object_payload():
     with pytest.raises(VisionError):
         normalize_analysis(["pas", "un", "objet"])

@@ -5,6 +5,7 @@ from app.services.yaml_service import (
     build_rows,
     clean_rows,
     heuristic_enrichment,
+    map_detailed_item,
     map_item,
     parse_dimensions,
 )
@@ -60,6 +61,55 @@ def test_map_item_without_specs():
 def test_dimensions_string_parsing():
     dims = parse_dimensions({"dimensions_mm": "650 x 650"})
     assert dims == {"brut": "650 x 650", "largeur_mm": 650, "hauteur_mm": 650}
+
+
+def test_map_detailed_item_extracts_charter_references():
+    item = {
+        "code": "PLA-01",
+        "nom": "Plaque de porte",
+        "description": "Plaque signalétique de porte de chambre",
+        "description_support": "Aluminium anodisé, sérigraphie recto",
+        "graphisme": {
+            "couleurs": [
+                {"zone": "fond", "reference": "#0055A4"},
+                {"zone": "texte", "reference": "RAL 9003"},
+            ],
+            "images": [
+                {
+                    "nom": "Pictogramme chambre",
+                    "chemin": "pictos/chambre.svg",
+                    "format": "svg",
+                    "variante": "mono",
+                }
+            ],
+        },
+    }
+
+    row = map_detailed_item(item)
+
+    assert row["description_support"] == "Aluminium anodisé, sérigraphie recto"
+    assert row["couleurs_ref"] == [
+        {"nom": "fond", "hex": "#0055A4", "reference": None},
+        {"nom": "texte", "hex": None, "reference": "RAL 9003"},
+    ]
+    assert row["images_ref"] == [
+        {
+            "nom": "Pictogramme chambre",
+            "chemin": "pictos/chambre.svg",
+            "format": "svg",
+            "variante": "mono",
+        }
+    ]
+
+
+def test_map_detailed_item_falls_back_on_description_for_support():
+    row = map_detailed_item(
+        {"code": "PLA-02", "nom": "Plaque", "description": "Plaque en plexiglass"}
+    )
+
+    assert row["description_support"] == "Plaque en plexiglass"
+    assert row["couleurs_ref"] is None
+    assert row["images_ref"] is None
 
 
 def test_heuristics_vitrophanie():

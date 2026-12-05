@@ -62,6 +62,7 @@ SYSTEM_PROMPT = (
     '{"code_element": null, "titre": null, "categorie": null, "code_support": null, '
     '"support_materiau": null, "decoration_standard": null, '
     '"typographie_standard": null, "fixation_standard": null, '
+    '"description_support": null, "couleurs_ref": [], "images_ref": [], '
     '"environnement": null, "mode_pose": null, "nombre_faces": null, '
     '"hauteur_pose_pmr_mm": null, "dimensions_mm": null, "est_modulable": null, '
     '"champs_deduits": [], "notes": [], "confiance": 0.0}\n'
@@ -76,6 +77,14 @@ SYSTEM_PROMPT = (
     "- nombre_faces : entier (1 pour un panneau simple face).\n"
     "- est_modulable : true seulement si l'élément est visiblement composé de "
     "modules assemblés.\n"
+    "- description_support : phrase décrivant le support (matériau, finition, "
+    "portée de l'image), null si l'image ne le permet pas.\n"
+    "- couleurs_ref : liste des couleurs dominantes identifiées, par exemple "
+    '[{"nom": "Bleu signal", "hex": "#0055A4", "reference": null}]. '
+    "Laisse vide si aucune couleur n'est identifiable.\n"
+    "- images_ref : liste des images, logos ou pictogrammes visibles, par exemple "
+    '[{"nom": "Logo hôpital", "chemin": null, "format": null, "variante": null}]. '
+    "Laisse vide si l'élément ne comporte aucun visuel identifiable.\n"
     "- champs_deduits : liste des noms de champs que tu as déduits par "
     "raisonnement plutôt que lus directement sur l'image.\n"
     "- notes : courtes remarques utiles à l'opérateur (texte illisible, "
@@ -182,6 +191,71 @@ def _clean_str_list(value: Any, limit: int = 8) -> list[str]:
     return result
 
 
+def _clean_couleurs_ref(value: Any, limit: int = 20) -> list[dict[str, str | None]]:
+    """Normalise l'ensemble de couleurs renvoyé par le modèle.
+
+    Accepte une liste d'objets ``{"nom", "hex", "reference"}`` ou une liste de
+    chaînes (nom de couleur, code RAL/Pantone ou valeur hexadécimale).
+    """
+    if not isinstance(value, list):
+        return []
+    result: list[dict[str, str | None]] = []
+    for entry in value:
+        item: dict[str, str | None]
+        if isinstance(entry, dict):
+            item = {
+                "nom": _clean_text(entry.get("nom"), 120),
+                "hex": _clean_text(entry.get("hex"), 20),
+                "reference": _clean_text(entry.get("reference"), 120),
+            }
+        else:
+            text = _clean_text(entry, 120)
+            if not text:
+                continue
+            item = {"nom": None, "hex": None, "reference": text}
+            if text.startswith("#"):
+                item["hex"] = text
+                item["reference"] = None
+                item["nom"] = None
+        if not any(item.values()):
+            continue
+        result.append(item)
+        if len(result) >= limit:
+            break
+    return result
+
+
+def _clean_images_ref(value: Any, limit: int = 20) -> list[dict[str, str | None]]:
+    """Normalise l'ensemble d'images renvoyé par le modèle.
+
+    Accepte une liste d'objets ``{"nom", "chemin", "format", "variante"}`` ou
+    une liste de chaînes (chemin de fichier ou nom de visuel).
+    """
+    if not isinstance(value, list):
+        return []
+    result: list[dict[str, str | None]] = []
+    for entry in value:
+        item: dict[str, str | None]
+        if isinstance(entry, dict):
+            item = {
+                "nom": _clean_text(entry.get("nom"), 120),
+                "chemin": _clean_text(entry.get("chemin"), 500),
+                "format": _clean_text(entry.get("format"), 20),
+                "variante": _clean_text(entry.get("variante"), 60),
+            }
+        else:
+            text = _clean_text(entry, 500)
+            if not text:
+                continue
+            item = {"nom": None, "chemin": text, "format": None, "variante": None}
+        if not any(item.values()):
+            continue
+        result.append(item)
+        if len(result) >= limit:
+            break
+    return result
+
+
 def normalize_analysis(payload: Any) -> dict[str, Any]:
     """Normalise le JSON du modèle en champs sûrs pour l'API.
 
@@ -231,6 +305,10 @@ def normalize_analysis(payload: Any) -> dict[str, Any]:
         modulable = modulable.strip().lower() in ("true", "1", "oui", "yes", "vrai")
     data["est_modulable"] = None if modulable is None else bool(modulable)
 
+    data["description_support"] = _clean_text(payload.get("description_support"), 2000)
+    data["couleurs_ref"] = _clean_couleurs_ref(payload.get("couleurs_ref"))
+    data["images_ref"] = _clean_images_ref(payload.get("images_ref"))
+
     data["champs_deduits"] = [
         name for name in _clean_str_list(payload.get("champs_deduits"), limit=12)
         if name in TEXT_FIELDS
@@ -242,6 +320,9 @@ def normalize_analysis(payload: Any) -> dict[str, Any]:
             "hauteur_pose_pmr_mm",
             "dimensions_mm",
             "est_modulable",
+            "description_support",
+            "couleurs_ref",
+            "images_ref",
         )
     ]
     data["notes"] = _clean_str_list(payload.get("notes"), limit=8)

@@ -33,6 +33,7 @@ elements:
     famille: "STR | null"        # Sous-famille ou typologie d'usage (ex: "Totem", "Drapeau", "Plaque de porte", "Suspendu", "Vitrophanie", "Enseigne").
     emplacement: "ENUM"          # Contexte spatial : "interieur" | "exterieur" | "mixte"
     description: "STR | null"    # Synthèse fonctionnelle et usage prévu dans le bâtiment.
+    description_support: "STR | null" # Description libre du support (nature, matériau, finition, graphismes, usage).
 
     # --- Dimensions hors-tout en millimètres (entiers ou décimaux, sans unité texte) ---
     dimensions:
@@ -56,6 +57,11 @@ elements:
       couleurs:                         # Liste des références colorimétriques identifiées (RAL, Pantone, NCS, Hex)
         - zone: "fond | texte | accent | support"
           reference: "STR"              # Ex: "RAL 7016", "Pantone 286 C", "#FFFFFF"
+      images:                           # Liste des visuels / pictogrammes / logos associés à l'élément
+        - nom: "STR | null"             # Ex: "Pictogramme sortie de secours"
+          chemin: "STR | null"          # Ex: "sortie-secours.svg"
+          format: "STR | null"          # Ex: "svg"
+          variante: "STR | null"        # Ex: "mono"
       typographie: "STR | null"         # Police(s) mentionnée(s) et graisses (ex: "Frutiger Bold / Roman", "DIN 1451")
       hauteur_caracteres_mm: INT | null # Hauteur d'œil ou de capitale prescrite en mm
       pictogrammes: BOOL                # Présence prévue de pictogrammes sur le support (true/false)

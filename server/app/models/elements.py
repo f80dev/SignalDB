@@ -64,6 +64,18 @@ class ElementSignaletique(Base):
     )
     typographie_standard: Mapped[str | None] = mapped_column(String(120))
     fixation_standard: Mapped[str | None] = mapped_column(Text)
+    # Description libre du support (nature, finition, usage).
+    description_support: Mapped[str | None] = mapped_column(Text)
+    # Ensemble de couleurs associées à l'élément (références charte ou libres) :
+    # [{"nom": "Bleu signal", "hex": "#0055A4", "reference": "CH-01"}].
+    couleurs_ref: Mapped[list | None] = mapped_column(
+        JSONB, server_default=text("'[]'::jsonb")
+    )
+    # Ensemble d'images associées (pictogrammes, logos, visuels) :
+    # [{"nom": "Sortie", "chemin": "pictos/sortie.png", "format": "png"}].
+    images_ref: Mapped[list | None] = mapped_column(
+        JSONB, server_default=text("'[]'::jsonb")
+    )
     environnement: Mapped[str | None] = mapped_column(
         String(20), server_default=text("'INTERIEUR'")
     )
